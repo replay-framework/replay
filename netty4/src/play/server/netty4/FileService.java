@@ -137,7 +137,10 @@ public class FileService {
       }
     } else {
       if (channel.isOpen()) {
-        lastContentFuture = channel.writeAndFlush(nettyResponse);
+        // The response has no body, but it still needs to be completed:
+        // otherwise the encoder would reject the next response on this connection.
+        channel.write(nettyResponse);
+        lastContentFuture = channel.writeAndFlush(EMPTY_LAST_CONTENT);
       } else {
         logger.debug(
             "Try to write {} on a closed channel[keepAlive:{}]: Remote host may have closed the connection :{}:{}",
@@ -154,7 +157,7 @@ public class FileService {
     if (sendFileFuture != null) {
       sendFileFuture.addListener(new FileServingListener(filePath, startedAt, nettyRequest));
     }
-    if (!isKeepAlive) {
+    if (!isKeepAlive && lastContentFuture != null) {
       lastContentFuture.addListener(ChannelFutureListener.CLOSE);
     }
   }

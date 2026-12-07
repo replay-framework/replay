@@ -1,18 +1,14 @@
 package play.mvc.results;
 
 import static java.util.stream.Collectors.joining;
-import static org.apache.commons.io.IOUtils.closeQuietly;
 
 import java.io.File;
-import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.CharsetEncoder;
 import java.util.stream.Stream;
 import org.apache.commons.codec.net.URLCodec;
-import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import play.exceptions.UnexpectedException;
 import play.libs.MimeTypes;
@@ -182,28 +178,20 @@ public class RenderBinary extends Result {
     response.direct = file;
   }
 
-  private static void renderInputStream(InputStream is, long length, Response response)
-      throws IOException {
-    if (response.getHeader("Content-Length") != null) {
-      response.direct = is;
-    } else if (length != 0) {
+  /**
+   * The stream is never buffered in memory: the server backend streams it to the client. If the
+   * length is unknown, the backend marks the end of the body itself (by chunked transfer
+   * encoding, or by closing the connection).
+   */
+  private static void renderInputStream(InputStream is, long length, Response response) {
+    if (response.getHeader("Content-Length") == null && length != 0) {
       response.setHeader("Content-Length", String.valueOf(length));
-      response.direct = is;
-    } else {
-      copyInputStreamAndClose(is, response.out);
     }
+    response.direct = is;
   }
 
   private String dispositionType() {
     return inline ? INLINE_DISPOSITION_TYPE : ATTACHMENT_DISPOSITION_TYPE;
-  }
-
-  private static void copyInputStreamAndClose(InputStream is, OutputStream out) throws IOException {
-    try {
-      IOUtils.copyLarge(is, out);
-    } finally {
-      closeQuietly(is);
-    }
   }
 
   private boolean canAsciiEncode(String string) {

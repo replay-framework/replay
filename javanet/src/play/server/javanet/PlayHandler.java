@@ -147,9 +147,15 @@ public class PlayHandler implements HttpHandler {
     } else if (is != null) {
       try (InputStream inputStream = is) {
         if (!exchange.getRequestMethod().equals(HEAD) && response.status != NOT_MODIFIED) {
-          exchange.sendResponseHeaders(response.status, 0);
-          try (OutputStream responseBody = exchange.getResponseBody()) {
-            IOUtils.copy(inputStream, responseBody);
+          long contentLength = contentLength(exchange);
+          if (contentLength == 0) {
+            exchange.sendResponseHeaders(response.status, -1);
+          } else {
+            // Unknown length (-1) means "chunked transfer encoding" - which is "0" for JDK server
+            exchange.sendResponseHeaders(response.status, Math.max(contentLength, 0));
+            try (OutputStream responseBody = exchange.getResponseBody()) {
+              IOUtils.copyLarge(inputStream, responseBody);
+            }
           }
         } else {
           exchange.sendResponseHeaders(response.status, -1);
@@ -159,6 +165,27 @@ public class PlayHandler implements HttpHandler {
       writeResponse(exchange, request, response);
     }
     logger.trace("copyResponse: end :{}:{}", request.method, request.path);
+  }
+
+  /**
+   * @return length of the response body declared by the application, or -1 if unknown. Without
+   *     it, JDK server would send both "Content-Length" and "Transfer-Encoding: chunked"
+   *     headers, and clients could not read such a response properly.
+   */
+  private long contentLength(HttpExchange exchange) {
+    String contentLength = exchange.getResponseHeaders().getFirst(HttpHeaders.CONTENT_LENGTH);
+    if (contentLength != null) {
+      try {
+        long length = Long.parseLong(contentLength.trim());
+        if (length >= 0) {
+          return length;
+        }
+      } catch (NumberFormatException ignore) {
+        // fall through
+      }
+      exchange.getResponseHeaders().remove(HttpHeaders.CONTENT_LENGTH);
+    }
+    return -1;
   }
 
   private void sendContentType(HttpExchange exchange, Http.Response response) {

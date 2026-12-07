@@ -4,6 +4,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Objects.requireNonNullElse;
 import static org.jboss.netty.handler.codec.http.HttpHeaders.Names.CACHE_CONTROL;
+import static org.jboss.netty.handler.codec.http.HttpHeaders.Names.CONNECTION;
+import static org.jboss.netty.handler.codec.http.HttpHeaders.Names.CONTENT_LENGTH;
 import static org.jboss.netty.handler.codec.http.HttpHeaders.Names.CONTENT_TYPE;
 import static org.jboss.netty.handler.codec.http.HttpHeaders.Names.COOKIE;
 import static org.jboss.netty.handler.codec.http.HttpHeaders.Names.DATE;
@@ -474,9 +476,16 @@ public class PlayHandler extends SimpleChannelUpstreamHandler {
             file, nettyRequest, nettyResponse, ctx, request, response, ctx.getChannel());
       }
     } else if (is != null) {
+      boolean hasBody =
+          !nettyRequest.getMethod().equals(HttpMethod.HEAD)
+              && !nettyResponse.getStatus().equals(HttpResponseStatus.NOT_MODIFIED);
+      if (hasBody && !nettyResponse.headers().contains(CONTENT_LENGTH)) {
+        // The length is unknown: the end of the body is marked by closing the connection.
+        keepAlive = false;
+        nettyResponse.headers().set(CONNECTION, "close");
+      }
       ChannelFuture writeFuture = ctx.getChannel().write(nettyResponse);
-      if (!nettyRequest.getMethod().equals(HttpMethod.HEAD)
-          && !nettyResponse.getStatus().equals(HttpResponseStatus.NOT_MODIFIED)) {
+      if (hasBody) {
         writeFuture = ctx.getChannel().write(new ChunkedStream(is));
       } else {
         is.close();

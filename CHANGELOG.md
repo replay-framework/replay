@@ -3,7 +3,10 @@
 **NOTE**: Only describe functional changes that affect users.
 
 ## 2.8.6 (under construction)
-* TBD
+* netty4: fix actions returning `RenderBinary` with a file or a stream: the response had headers, but no body (#886)
+* javanet: fix `RenderBinary` with a stream of known length: the response had both "Content-Length" and "Transfer-Encoding: chunked" headers (#886)
+* `RenderBinary` with a stream of unknown length is not buffered in memory anymore, but streamed to the client (#886)
+* netty4: avoid an extra copy of the response body in memory (#886)
 
 ## 2.8.5 (20.11.2026)
 * bump FlyingSaucer from 9.13.3 to 9.13.4 - simple SVG images are now drawn as vector graphics - much faster and smaller PDF (#866)
