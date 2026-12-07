@@ -496,10 +496,14 @@ public class PlayHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
         // (For HTTP/1.0 clients, the end of the body is marked by closing the connection.)
         HttpUtil.setTransferEncodingChunked(nettyResponse, true);
       }
+      // The body may be backed by the request buffer (e.g. an action echoing `request.body`),
+      // and it is read lazily - after the invocation has already released the request.
+      nettyRequest.retain();
       channel.write(nettyResponse);
       writeFuture = channel.writeAndFlush(toHttpChunkedInput(body));
       writeFuture.addListener(
           future -> {
+            nettyRequest.release();
             if (!future.isSuccess()) {
               logStreamingFailure(request, future.cause());
               // The response is incomplete - the connection cannot be reused anymore.

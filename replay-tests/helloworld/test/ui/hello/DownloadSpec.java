@@ -1,5 +1,6 @@
 package ui.hello;
 
+import static io.restassured.RestAssured.given;
 import static io.restassured.RestAssured.when;
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,6 +13,7 @@ import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import java.io.IOException;
 import java.net.Socket;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -65,6 +67,14 @@ public class DownloadSpec extends BaseSpec {
       assertThat(when().get("/download/" + name).asByteArray()).isEqualTo(CONTENT);
       when().get("/hello/again").then().statusCode(200);
     }
+  }
+
+  @Test
+  public void streamsRequestBodyBackToClient() {
+    Response response = given().body(CONTENT).contentType("text/csv").when().post("/download/echo");
+
+    response.then().statusCode(200);
+    assertThat(response.asByteArray()).isEqualTo(CONTENT);
   }
 
   @ParameterizedTest

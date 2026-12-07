@@ -12,6 +12,7 @@ GET    /chunked            HelloWorld.chunked
 GET    /download/file                    Downloads.file
 GET    /download/stream-with-length      Downloads.streamWithLength
 GET    /download/stream-without-length   Downloads.streamWithoutLength
+POST   /download/echo                    Downloads.echo
 GET    /tags               HelloWorld.tags
 GET    /tag-form           HelloWorld.tagForm
 POST   /post               AcceptPost.respondWithSameObject
