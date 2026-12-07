@@ -53,6 +53,7 @@ import io.netty.handler.codec.http.cookie.ServerCookieDecoder;
 import io.netty.handler.codec.http.cookie.ServerCookieEncoder;
 import io.netty.handler.codec.http.DefaultHttpContent;
 import io.netty.handler.codec.http.LastHttpContent;
+import io.netty.handler.codec.http.HttpChunkedInput;
 import io.netty.handler.stream.ChunkedInput;
 import io.netty.handler.stream.ChunkedStream;
 import io.netty.handler.stream.ChunkedWriteHandler;
@@ -65,6 +66,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URLEncoder;
+import java.nio.channels.ClosedChannelException;
 import java.nio.charset.Charset;
 import java.util.Date;
 import java.util.HashMap;
@@ -395,7 +397,8 @@ public class PlayHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
     boolean keepAlive = isKeepAlive(nettyRequest);
     byte[] content = nettyRequest.method().equals(HEAD) ? new byte[0] : response.out.toByteArray();
 
-    ByteBuf buf = Unpooled.copiedBuffer(content);
+    // No need to copy: `content` is already a private copy of the response buffer.
+    ByteBuf buf = Unpooled.wrappedBuffer(content);
     nettyResponse = nettyResponse.replace(buf);
 
     if (!nettyResponse.status().equals(NOT_MODIFIED)) {
@@ -425,58 +428,114 @@ public class PlayHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
       throws Exception {
     logger.trace("copyResponse: begin :{}:{}", request.method, request.path);
 
-    FullHttpResponse nettyResponse =
-        createHttpResponse(HttpResponseStatus.valueOf(response.status));
-
-    addToResponse(response, nettyResponse);
-
-    File file = response.direct instanceof File ? (File) response.direct : null;
-    InputStream is = response.direct instanceof InputStream ? (InputStream) response.direct : null;
-    ChunkedInput stream =
-        response.direct instanceof ChunkedInput ? (ChunkedInput) response.direct : null;
-
-    boolean keepAlive = isKeepAlive(nettyRequest);
-    if (file != null && file.isFile()) {
-      addETag(nettyRequest, nettyResponse, file);
-      if (nettyResponse.status().equals(NOT_MODIFIED)) {
-
-        Channel ch = ctx.channel();
-
-        // Write the initial line and the header.
-        ChannelFuture writeFuture = ch.writeAndFlush(nettyResponse);
-
-        if (!keepAlive) {
-          // Close the connection when the whole content is
-          // written out.
-          writeFuture.addListener(ChannelFutureListener.CLOSE);
-        }
-      } else {
-        fileService.serve(file, nettyRequest, nettyResponse, ctx, request, response, ctx.channel());
-      }
-    } else if (is != null) {
-      ChannelFuture writeFuture = ctx.channel().writeAndFlush(nettyResponse);
-      if (!nettyRequest.method().equals(HEAD) && !nettyResponse.status().equals(NOT_MODIFIED)) {
-        writeFuture = ctx.channel().writeAndFlush(new ChunkedStream(is));
-      } else {
-        is.close();
-      }
-      if (!keepAlive) {
-        writeFuture.addListener(ChannelFutureListener.CLOSE);
-      }
-    } else if (stream != null) {
-      ChannelFuture writeFuture = ctx.channel().writeAndFlush(nettyResponse);
-      if (!nettyRequest.method().equals(HEAD) && !nettyResponse.status().equals(NOT_MODIFIED)) {
-        writeFuture = ctx.channel().writeAndFlush(stream);
-      } else {
-        stream.close();
-      }
-      if (!keepAlive) {
-        writeFuture.addListener(ChannelFutureListener.CLOSE);
-      }
+    if (response.direct instanceof File file && file.isFile()) {
+      copyFile(ctx, request, response, nettyRequest, file);
+    } else if (response.direct instanceof InputStream is) {
+      copyStream(ctx, request, response, nettyRequest, new ChunkedStream(is));
+    } else if (response.direct instanceof ChunkedInput<?> stream) {
+      copyStream(ctx, request, response, nettyRequest, stream);
     } else {
+      FullHttpResponse nettyResponse =
+          createHttpResponse(HttpResponseStatus.valueOf(response.status));
+      addToResponse(response, nettyResponse);
       writeResponse(ctx, response, nettyResponse, nettyRequest);
     }
     logger.trace("copyResponse: end :{}:{}", request.method, request.path);
+  }
+
+  /**
+   * A streamed response must start with a headers-only {@link HttpResponse}. A {@link
+   * FullHttpResponse} is a complete HTTP message for the encoder: it would reject any body
+   * written after it, and the client would receive the headers but no body.
+   */
+  private HttpResponse createStreamedHttpResponse(Response response) {
+    HttpResponse nettyResponse =
+        new DefaultHttpResponse(HTTP_1_1, HttpResponseStatus.valueOf(response.status));
+    addToResponse(response, nettyResponse);
+    return nettyResponse;
+  }
+
+  private void copyFile(
+      ChannelHandlerContext ctx,
+      Request request,
+      Response response,
+      FullHttpRequest nettyRequest,
+      File file)
+      throws FileNotFoundException {
+    HttpResponse nettyResponse = createStreamedHttpResponse(response);
+    addETag(nettyRequest, nettyResponse, file);
+    if (nettyResponse.status().equals(NOT_MODIFIED)) {
+      ChannelFuture writeFuture = writeWithoutBody(ctx.channel(), nettyResponse);
+      if (!isKeepAlive(nettyRequest)) {
+        writeFuture.addListener(ChannelFutureListener.CLOSE);
+      }
+    } else {
+      fileService.serve(file, nettyRequest, nettyResponse, ctx, request, response, ctx.channel());
+    }
+  }
+
+  private void copyStream(
+      ChannelHandlerContext ctx,
+      Request request,
+      Response response,
+      FullHttpRequest nettyRequest,
+      ChunkedInput<?> body)
+      throws Exception {
+    HttpResponse nettyResponse = createStreamedHttpResponse(response);
+    boolean keepAlive = isKeepAlive(nettyRequest);
+    Channel channel = ctx.channel();
+    ChannelFuture writeFuture;
+
+    if (nettyRequest.method().equals(HEAD) || nettyResponse.status().equals(NOT_MODIFIED)) {
+      body.close();
+      writeFuture = writeWithoutBody(channel, nettyResponse);
+    } else {
+      if (!nettyResponse.headers().contains(HttpHeaderNames.CONTENT_LENGTH)
+          && nettyRequest.protocolVersion().equals(HTTP_1_1)) {
+        // The length is unknown: the client can find the end of the body only by chunks.
+        // (For HTTP/1.0 clients, the end of the body is marked by closing the connection.)
+        HttpUtil.setTransferEncodingChunked(nettyResponse, true);
+      }
+      channel.write(nettyResponse);
+      writeFuture = channel.writeAndFlush(toHttpChunkedInput(body));
+      writeFuture.addListener(
+          future -> {
+            if (!future.isSuccess()) {
+              logStreamingFailure(request, future.cause());
+              // The response is incomplete - the connection cannot be reused anymore.
+              channel.close();
+            }
+          });
+    }
+    if (!keepAlive) {
+      writeFuture.addListener(ChannelFutureListener.CLOSE);
+    }
+  }
+
+  /** Writes a complete response which has only headers (reply to HEAD, or "304 Not Modified"). */
+  private ChannelFuture writeWithoutBody(Channel channel, HttpResponse nettyResponse) {
+    channel.write(nettyResponse);
+    return channel.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT);
+  }
+
+  /** Wraps the body, so that the encoder gets HTTP content ending with {@link LastHttpContent}. */
+  @SuppressWarnings("unchecked")
+  private static HttpChunkedInput toHttpChunkedInput(ChunkedInput<?> body) {
+    return body instanceof HttpChunkedInput httpChunkedInput
+        ? httpChunkedInput
+        : new HttpChunkedInput((ChunkedInput<ByteBuf>) body);
+  }
+
+  private void logStreamingFailure(Request request, Throwable cause) {
+    if (cause instanceof ClosedChannelException) {
+      logger.debug(
+          "Client closed the connection before the response was sent :{}:{}",
+          request.method,
+          request.path,
+          cause);
+    } else {
+      logger.error("Failed to send the response :{}:{}", request.method, request.path, cause);
+    }
   }
 
   private String getRemoteIPAddress(Channel ch) {
