@@ -38,4 +38,9 @@ public class Downloads extends Controller {
   public RenderBinary streamWithoutLength() {
     return new RenderBinary(new ByteArrayInputStream(content()), "stream-without-length.csv");
   }
+
+  /** The response body is read from the request body - long after the action has returned. */
+  public RenderBinary echo() {
+    return new RenderBinary(request.body, "echo.csv");
+  }
 }

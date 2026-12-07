@@ -232,6 +232,8 @@ public class FileService {
             request.method(), request.uri(),
             future.cause()
         );
+        // The response is incomplete - the connection cannot be reused anymore.
+        future.channel().close();
       }
     }
   }
