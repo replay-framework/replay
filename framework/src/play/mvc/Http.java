@@ -146,7 +146,8 @@ public class Http {
     }
 
     /**
-     * @param value case-insensitive "Strict", "Lax" or "None"; {@code null} or blank means "not set"
+     * @param value case-insensitive "Strict", "Lax" or "None"; {@code null} or blank means "not
+     *     set"
      * @return {@code null} if the value is not set
      * @throws IllegalArgumentException if the value is none of the supported ones
      */

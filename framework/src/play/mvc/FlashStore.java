@@ -67,7 +67,14 @@ public class FlashStore {
     if (flash.out.isEmpty()) {
       if (request.cookies.containsKey(COOKIE_PREFIX + "_FLASH")) {
         response.setCookie(
-            COOKIE_PREFIX + "_FLASH", "", null, "/", 0, COOKIE_SECURE, SESSION_HTTPONLY, COOKIE_SAMESITE);
+            COOKIE_PREFIX + "_FLASH",
+            "",
+            null,
+            "/",
+            0,
+            COOKIE_SECURE,
+            SESSION_HTTPONLY,
+            COOKIE_SAMESITE);
       }
       return;
     }

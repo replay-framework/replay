@@ -40,7 +40,8 @@ public class HttpResponseTest {
   @Test
   public void cookieSameSite() {
     Http.Response response = new Http.Response();
-    response.setCookie("testCookie", "testValue", null, "/", null, true, true, Http.SameSite.STRICT);
+    response.setCookie(
+        "testCookie", "testValue", null, "/", null, true, true, Http.SameSite.STRICT);
 
     assertThat(response.cookies.get("testCookie").sameSite).isEqualTo(Http.SameSite.STRICT);
   }
