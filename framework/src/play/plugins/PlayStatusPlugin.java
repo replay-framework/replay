@@ -79,25 +79,26 @@ public class PlayStatusPlugin extends PlayPlugin {
   public boolean rawInvocation(
       Request request, Response response, Session session, RenderArgs renderArgs, Flash flash)
       throws Exception {
-    String contextPath = ContextPath.current();
-    if (request.path.equals(contextPath + "/@status")
-        || request.path.equals(contextPath + "/@status.json")) {
+    String statusPath = ContextPath.current() + "/@status";
+    // not just "contains .json": the context path may contain it, e.g. "/app.json"
+    boolean json = request.path.equals(statusPath + ".json");
+    if (json || request.path.equals(statusPath)) {
       if (!Play.started) {
         response.print("Application is not started");
         response.status = 503;
         return true;
       }
-      response.contentType = request.path.contains(".json") ? "application/json" : "text/plain";
+      response.contentType = json ? "application/json" : "text/plain";
       Header authorization = request.headers.get("authorization");
       String statusKey =
           Play.configuration.getProperty("application.statusKey", System.getProperty("statusKey"));
       if (authorization != null && statusKey != null && statusKey.equals(authorization.value())) {
-        response.print(computeApplicationStatus(request.path.contains(".json")));
+        response.print(computeApplicationStatus(json));
         response.status = 200;
         return true;
       }
       response.status = 401;
-      if (response.contentType.equals("application/json")) {
+      if (json) {
         response.print("{\"error\": \"Not authorized\"}");
       } else {
         response.print("Not authorized");

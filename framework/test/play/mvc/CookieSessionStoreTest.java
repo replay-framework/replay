@@ -55,6 +55,36 @@ public class CookieSessionStoreTest {
     assertThat(deleted.maxAge).isEqualTo(0);
   }
 
+  @Test
+  public void sessionCookieIssuedBeforeContextPathWasEnabled_isStillAccepted() {
+    // Browsers send the cookies with Path=/ to every path, including the context path. The
+    // signature doesn't depend on the cookie path, so the application cannot tell them apart.
+    // That's why README recommends to change the secret when enabling "http.path" (see there).
+    boolean wasStarted = Play.started;
+    String secretKey = Play.secretKey;
+    Play.started = true;
+    try {
+      CookieSessionStore store = new CookieSessionStore();
+      Play.secretKey = "0112358";
+      Scope.Session session = store.restore(request); // the real session has a timestamp
+      session.put("username", "Bob");
+      store.save(session, request, response);
+      assertThat(response.cookies.get(Scope.COOKIE_PREFIX + "_SESSION").path).isEqualTo("/");
+
+      Play.configuration.setProperty(ContextPath.SETTING, "/myapp/v2");
+      Http.Request requestUnderContextPath = new Http.Request();
+      requestUnderContextPath.cookies = response.cookies;
+
+      assertThat(store.restore(requestUnderContextPath).get("username")).isEqualTo("Bob");
+
+      Play.secretKey = "another-secret";
+      assertThat(store.restore(requestUnderContextPath).get("username")).isNull();
+    } finally {
+      Play.started = wasStarted;
+      Play.secretKey = secretKey;
+    }
+  }
+
   private static Scope.Session sessionWithUser() {
     Play.secretKey = "0112358";
     Scope.Session session = new Scope.Session();

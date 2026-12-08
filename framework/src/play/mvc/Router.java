@@ -73,7 +73,7 @@ public class Router {
     String contextPath = ContextPath.current();
     instance.setRoutes(
         new RoutesParser().parse(Play.routes).stream()
-            .map(route -> route.withPathPrefix(contextPath))
+            .map(route -> route.withContextPath(contextPath))
             .toList());
     // This automatically added route is needed to serve the static files extracted from classpath.
     // The "public" postfix (!) on the end is to prevent unwanted leakage of classpath resource files!
@@ -120,8 +120,7 @@ public class Router {
    * @param action The associated action
    */
   public static void addRoute(String method, String path, String action) {
-    String fullPath = ContextPath.prepend(ContextPath.current(), path);
-    instance.addRoute(new Route(method, fullPath, action, null, 0));
+    instance.addRoute(new Route(method, ContextPath.current(), path, action, null, 0));
   }
 
   /**
@@ -633,11 +632,30 @@ public class Router {
 
     public Route(
         String method, String path, String action, @Nullable ClasspathResource sourceFile, int line) {
+      this(method, "", path, action, sourceFile, line);
+    }
+
+    /**
+     * @param contextPath the literal prefix of the route's path (see {@link ContextPath}), or empty
+     *     string if the application is served from the root
+     * @param path the path of the route, without the context path
+     */
+    private Route(
+        String method,
+        String contextPath,
+        String path,
+        String action,
+        @Nullable ClasspathResource sourceFile,
+        int line) {
       this.method = method;
-      this.path = path;
+      this.path = ContextPath.prepend(contextPath, path);
       this.action = action;
       this.routesFile = sourceFile;
       this.routesFileLine = line;
+
+      // Only this part of the path may contain regular expressions. The context path is matched
+      // literally, and it applies to the whole route (also to every alternative of "a|b").
+      String pathInContext = this.path.substring(contextPath.length());
 
       if (action.startsWith("staticDir:") || action.startsWith("staticFile:")) {
         if (!"*".equalsIgnoreCase(method) && !"GET".equalsIgnoreCase(method)) {
@@ -645,28 +663,35 @@ public class Router {
         }
       }
       if (action.startsWith("staticDir:")) {
-        if (!path.endsWith("/")) {
+        if (!pathInContext.endsWith("/")) {
           throw new IllegalArgumentException(
               "The path for a staticDir route must end with / : " + this);
         }
-        this.pattern = Pattern.compile("^" + path + ".*$");
+        this.pattern = Pattern.compile("^" + underContextPath(contextPath, pathInContext) + ".*$");
         this.staticFile = false;
         this.staticDir = action.substring("staticDir:".length());
         this.actionPattern = null;
       } else if (action.startsWith("staticFile:")) {
-        this.pattern = isRegexp(path) ? Pattern.compile("^" + path + "$") : null;
+        this.pattern =
+            isRegexp(pathInContext)
+                ? Pattern.compile("^" + underContextPath(contextPath, pathInContext) + "$")
+                : null;
         this.staticFile = true;
         this.staticDir = action.substring("staticFile:".length());
         this.actionPattern = null;
       } else {
         this.staticDir = null;
         this.staticFile = false;
-        final String pathArguments = customRegexPattern.matcher(path).replaceAll("{<[^/]+>$1}");
+        final String pathArguments =
+            customRegexPattern.matcher(pathInContext).replaceAll("{<[^/]+>$1}");
         final Matcher matcher = argsPattern.matcher(pathArguments);
         while (matcher.find()) {
           args.add(new Arg(matcher.group(2), Pattern.compile(matcher.group(1))));
         }
-        this.pattern = isRegexp(path) ? Pattern.compile(pathPatternString(pathArguments)) : null;
+        this.pattern =
+            isRegexp(pathInContext)
+                ? Pattern.compile(underContextPath(contextPath, pathPatternString(pathArguments)))
+                : null;
 
         // Action pattern
         String actionPatternString = action.replace(".", "[.]");
@@ -684,12 +709,16 @@ public class Router {
       logger.trace("Adding [{}]", this);
     }
 
-    /** @return the same route with path starting with given prefix (e.g. the context path) */
-    Route withPathPrefix(String prefix) {
-      return prefix.isEmpty()
+    /** @return the same route under the given context path (see {@link ContextPath}) */
+    Route withContextPath(String contextPath) {
+      return contextPath.isEmpty()
           ? this
-          : new Route(
-              method, ContextPath.prepend(prefix, path), action, routesFile, routesFileLine);
+          : new Route(method, contextPath, path, action, routesFile, routesFileLine);
+    }
+
+    /** @return regular expression matching the given regular expression under the context path */
+    private static String underContextPath(String contextPath, String regex) {
+      return contextPath.isEmpty() ? regex : Pattern.quote(contextPath) + "(?:" + regex + ")";
     }
 
     static String pathPatternString(String pathArguments) {

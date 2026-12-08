@@ -101,6 +101,35 @@ public class RouterContextPathTest {
   }
 
   @Test
+  public void contextPathIsMatchedLiterally() {
+    Play.configuration.setProperty("http.path", "/v1.0");
+    Router.clearForTests();
+    Router.addRoute("GET", "/cards/{cardId}", "Cards.show");
+    Router.addRoute("GET", "/public/", "staticDir:public");
+    Router.addRoute("GET", "/robots.txt", "staticFile:/public/robots.txt");
+
+    assertThat(action("GET", "/v1.0/cards/123")).isEqualTo("Cards.show");
+    assertThatThrownBy(() -> Router.instance.routeOnlyStatic(request("/v1.0/public/a.js")))
+        .isInstanceOf(RenderStatic.class);
+
+    // the dot in the context path is not "any character"
+    assertThat(Router.instance.matchRoute("GET", "/v1x0/cards/123")).isNull();
+    assertThat(Router.instance.matchRoute("GET", "/v1.0x/cards/123")).isNull();
+    Router.instance.routeOnlyStatic(request("/v1x0/public/a.js"));
+    Router.instance.routeOnlyStatic(request("/v1x0/robots.txt"));
+  }
+
+  @Test
+  public void contextPathIsAppliedToEveryAlternativeOfRoutePattern() {
+    Router.addRoute("GET", "/news+|/articles+", "News.index");
+
+    assertThat(action("GET", "/myapp/v2/news")).isEqualTo("News.index");
+    assertThat(action("GET", "/myapp/v2/articles")).isEqualTo("News.index");
+    assertThat(Router.instance.matchRoute("GET", "/news")).isNull();
+    assertThat(Router.instance.matchRoute("GET", "/articles")).isNull();
+  }
+
+  @Test
   public void withoutContextPath_routesAreServedFromRoot() {
     Router.clearForTests();
     Play.configuration.remove("http.path");
