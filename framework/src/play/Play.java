@@ -22,6 +22,7 @@ import play.inject.DefaultBeanSource;
 import play.inject.Injector;
 import play.jobs.Job;
 import play.mvc.ActionInvoker;
+import play.mvc.ContextPath;
 import play.mvc.CookieSessionStore;
 import play.mvc.Http;
 import play.mvc.PlayController;
@@ -235,6 +236,7 @@ public class Play {
     try {
       registerShutdownHook();
       readConfiguration();
+      ContextPath.fromConfiguration(configuration); // fail fast if "http.path" is invalid
       validateCookieSettings(configuration);
       initLangs();
       TemplateLoader.cleanCompiledCache();

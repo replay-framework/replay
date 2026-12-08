@@ -1,0 +1,102 @@
+package ui.contextpath;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.http.HttpResponse;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+public class ContextPathHttpSpec extends BaseSpec {
+  @ParameterizedTest
+  @ValueSource(strings = {"/myapp/v2/", "/myapp/v2"})
+  void applicationIsServedUnderContextPath(String path) {
+    HttpResponse<String> response = get(path);
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(response.body()).contains("Hello from a context path");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/",
+        "/login",
+        "/files/hello.txt",
+        "/public/classpath.txt",
+        "/@status",
+        "/myapp",
+        "/myapp/login",
+        "/myapp/v2x",
+        "/myapp/v2x/",
+        "/v2/myapp/",
+      })
+  void nothingIsServedOutsideOfContextPath(String path) {
+    assertThat(get(path).statusCode()).isEqualTo(404);
+  }
+
+  @Test
+  void linksIncludeContextPath() {
+    String html = get("/myapp/v2/").body();
+
+    assertThat(html)
+        .contains("id=\"home\" href=\"/myapp/v2/\"")
+        .contains("id=\"login\" href=\"/myapp/v2/login\"")
+        .contains("id=\"logout\" href=\"/myapp/v2/logout\"")
+        .contains("id=\"static-file\" href=\"/myapp/v2/files/hello.txt\"")
+        .contains("id=\"classpath-file\" href=\"/myapp/v2/public/classpath.txt\"");
+  }
+
+  @Test
+  void staticFilesAreServedUnderContextPath() {
+    HttpResponse<String> file = get("/myapp/v2/files/hello.txt");
+    assertThat(file.statusCode()).isEqualTo(200);
+    assertThat(file.body()).isEqualTo("Hello from a static file");
+  }
+
+  @Test
+  void classpathResourcesAreServedUnderContextPath() {
+    // The file is extracted from classpath when a page refers to it
+    get("/myapp/v2/");
+
+    HttpResponse<String> file = get("/myapp/v2/public/classpath.txt");
+    assertThat(file.statusCode()).isEqualTo(200);
+    assertThat(file.body()).isEqualTo("Hello from a classpath resource");
+  }
+
+  @Test
+  void statusPageIsServedUnderContextPath() {
+    // Not 404. It's 401 because the status key is not configured
+    assertThat(get("/myapp/v2/@status").statusCode()).isEqualTo(401);
+  }
+
+  @Test
+  void redirectLeadsToContextPath() {
+    HttpResponse<String> response = get("/myapp/v2/login");
+
+    assertThat(response.statusCode()).isEqualTo(302);
+    assertThat(response.headers().firstValue("Location").orElseThrow())
+        .isEqualTo(serverUrl + "/myapp/v2/");
+  }
+
+  @Test
+  void cookiesAreRestrictedToContextPath() {
+    HttpResponse<String> response = get("/myapp/v2/login");
+
+    assertThat(setCookie(response, "PLAY_SESSION")).containsIgnoringCase("Path=/myapp/v2");
+    assertThat(setCookie(response, "PLAY_FLASH")).containsIgnoringCase("Path=/myapp/v2");
+  }
+
+  @Test
+  void cookiesAreDeletedWithTheSamePath() {
+    HttpResponse<String> login = get("/myapp/v2/login");
+    String sessionCookie = setCookie(login, "PLAY_SESSION");
+    String nameAndValue = sessionCookie.substring(0, sessionCookie.indexOf(';'));
+
+    HttpResponse<String> logout = get("/myapp/v2/logout", "Cookie", nameAndValue);
+
+    String deletedCookie = setCookie(logout, "PLAY_SESSION");
+    assertThat(deletedCookie).containsIgnoringCase("Path=/myapp/v2");
+    assertThat(deletedCookie).doesNotContain(nameAndValue);
+  }
+}

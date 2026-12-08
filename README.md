@@ -153,6 +153,38 @@ as that's what RePlay (and Play1 as well) use instead of the copies of these fil
 (should be last, or they may overshadow project definitions).
 
 
+### Running the application under a context path
+
+By default, the application is served from the root of the domain (`/`).
+If it should be served from another path, e.g. when a reverse proxy forwards `https://example.com/myapp/v2/` to the application
+or when several applications share the same domain, set `http.path` in `application.conf`:
+
+```property
+http.path=/myapp/v2
+# or take it from an environment variable (it must be defined, an empty value means "/"):
+# http.path=${APPLICATION_CONTEXT}
+```
+
+This is the replacement for deploying the application as a WAR to an application server (WAR packaging is not supported by RePlay).
+The value must start with a slash and may contain only letters, digits and `-_.~`; an invalid value fails the application start.
+
+The same `conf/routes` file works with and without the context path:
+
+* The paths in `conf/routes` are relative to the context path: `GET / Application.index` is available as `/myapp/v2/` (and as `/myapp/v2`).
+  The same goes for static files (`staticDir:` and `staticFile:` routes) and for `/@status`.
+  Everything outside of the context path is "404 Not Found".
+* Reverse routing includes the context path: `@{Application.index()}` in templates, `Router.reverse(...)`, `Router.getFullUrl(...)`.
+* The cookies of the application (session, flash, validation errors, language, and the cookies created by `response.setCookie(name, value)`)
+  are restricted to the context path (`Path=/myapp/v2`), so several applications on the same domain don't see each other's cookies.
+* `application.baseUrl` is the address of the server **without** the context path (`https://example.com`).
+
+**NOTE**: URLs written by hand are not changed. A hardcoded `new Redirect("/dashboard")`, `<a href="/login">`, `<img src="/img/logo.png">`
+or `fetch("/api/users")` leads out of the application. Create the URLs using the router instead (`Router.reverse(...)`, `@{...}`),
+or add `play.mvc.ContextPath.current()` to them.
+
+See the example application [`context-path-app`](/replay-tests/context-path-app).
+
+
 ## Troubleshooting
 
 You may find some warnings for "illegal reflective access" when running the application. These are safe to ignore up until JVM version 17.
@@ -388,6 +420,8 @@ cannot be performed from your Play1 application like some other porting tasks.
 needs an additional `return new Ok()` with RePlay.
 * While porting the controllers you will find some changes to the views (templates) are required too:
   * In some cases the full package path needs to be provided, e.g.: `Play.configuration.getProperty("key")` becomes `play.Play.configuration.getProperty("key")`.
+* Deploying as a WAR to an application server is not supported. If your application needs to run under a non-default context path,
+  use the setting `http.path`, see [Running the application under a context path](#running-the-application-under-a-context-path).
 * Due to changed encrypting/signing of `CookieSessionStore` all active sessions are logged out when migrating from Play1 to RePlay.
 This means that running the Play1 version of the app side-by-side with the RePlay version is not possible (all users get logged out all the time).
 * As of September 2024, Play1 brings Hibernate 5.6 while RePlay upgraded to 6.4. This may result in some problems:

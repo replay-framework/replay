@@ -9,6 +9,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import play.Play;
+import play.mvc.ContextPath;
 import play.mvc.Http;
 import play.mvc.Http.Request;
 import play.mvc.Http.Response;
@@ -99,7 +100,7 @@ public class Lang {
             Play.configuration.getProperty("application.lang.cookie", "PLAY_LANG"),
             locale,
             null,
-            "/",
+            ContextPath.cookiePath(),
             null,
             Scope.COOKIE_SECURE,
             false,
@@ -183,7 +184,14 @@ public class Lang {
         }
         // Could not use locale from cookie; clear the locale-cookie.
         response.setCookie(
-            cn, "", null, "/", null, Scope.COOKIE_SECURE, false, Scope.COOKIE_SAMESITE);
+            cn,
+            "",
+            null,
+            ContextPath.cookiePath(),
+            null,
+            Scope.COOKIE_SECURE,
+            false,
+            Scope.COOKIE_SAMESITE);
       }
     }
     String closestLocaleMatch = findClosestMatch(request.acceptLanguage());

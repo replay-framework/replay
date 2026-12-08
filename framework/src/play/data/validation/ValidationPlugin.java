@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import play.PlayPlugin;
 import play.exceptions.UnexpectedException;
 import play.mvc.ActionInvoker;
+import play.mvc.ContextPath;
 import play.mvc.Http;
 import play.mvc.Http.Cookie;
 import play.mvc.Http.Request;
@@ -183,7 +184,7 @@ public class ValidationPlugin extends PlayPlugin {
             Scope.COOKIE_PREFIX + "_ERRORS",
             "",
             null,
-            "/",
+            ContextPath.cookiePath(),
             0,
             Scope.COOKIE_SECURE,
             Scope.SESSION_HTTPONLY,
@@ -201,7 +202,7 @@ public class ValidationPlugin extends PlayPlugin {
           Scope.COOKIE_PREFIX + "_ERRORS",
           errorsData,
           null,
-          "/",
+          ContextPath.cookiePath(),
           null,
           Scope.COOKIE_SECURE,
           Scope.SESSION_HTTPONLY,

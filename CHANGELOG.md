@@ -3,6 +3,7 @@
 **NOTE**: Only describe functional changes that affect users.
 
 ## 2.8.6 (under construction)
+* add setting `http.path` (e.g. `http.path=/myapp/v2`) to serve the application under a context path instead of the root: all routes (including static files and `/@status`) get this prefix, reverse routing (`@{...}`, `Router.reverse`, `Router.getFullUrl`) includes it, and the cookies (session, flash, validation errors, language, and the cookies set without explicit path) are restricted to it. Without the setting nothing changes. URLs written by hand (like `new Redirect("/")`) are not changed - create them using the router (#49)
 * netty4: fix actions returning `RenderBinary` with a file or a stream: the response had headers, but no body (#886)
 * javanet: fix `RenderBinary` with a stream of known length: the response had both "Content-Length" and "Transfer-Encoding: chunked" headers (#886)
 * `RenderBinary` with a stream of unknown length is not buffered in memory anymore, but streamed to the client (#886)

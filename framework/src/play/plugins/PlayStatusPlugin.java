@@ -11,6 +11,7 @@ import org.apache.commons.lang3.StringUtils;
 import play.Invoker;
 import play.Play;
 import play.PlayPlugin;
+import play.mvc.ContextPath;
 import play.mvc.Http.Header;
 import play.mvc.Http.Request;
 import play.mvc.Http.Response;
@@ -78,7 +79,9 @@ public class PlayStatusPlugin extends PlayPlugin {
   public boolean rawInvocation(
       Request request, Response response, Session session, RenderArgs renderArgs, Flash flash)
       throws Exception {
-    if (request.path.equals("/@status") || request.path.equals("/@status.json")) {
+    String contextPath = ContextPath.current();
+    if (request.path.equals(contextPath + "/@status")
+        || request.path.equals(contextPath + "/@status.json")) {
       if (!Play.started) {
         response.print("Application is not started");
         response.status = 503;

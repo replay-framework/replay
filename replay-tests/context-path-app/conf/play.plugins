@@ -1,0 +1,4 @@
+100:play.data.parsing.TempFilePlugin
+200:play.data.validation.ValidationPlugin
+800:play.modules.gtengineplugin.GTEnginePlugin
+100100:play.plugins.PlayStatusPlugin
