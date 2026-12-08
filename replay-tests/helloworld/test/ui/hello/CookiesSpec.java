@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.restassured.response.Response;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class CookiesSpec extends BaseSpec {
 
@@ -33,11 +35,12 @@ public class CookiesSpec extends BaseSpec {
         .doesNotContainIgnoringCase("SameSite");
   }
 
-  @Test
-  public void sessionCookie_usesSameSiteFromConfiguration() {
+  @ParameterizedTest
+  @ValueSource(strings = {"PLAY_SESSION", "PLAY_FLASH", "PLAY_ERRORS", "PLAY_LANG"})
+  public void frameworkCookies_useSameSiteFromConfiguration(String cookieName) {
     Response response = when().get("/cookies");
 
-    assertThat(setCookieHeader(response, "PLAY_SESSION")).containsIgnoringCase("SameSite=Lax");
+    assertThat(setCookieHeader(response, cookieName)).containsIgnoringCase("SameSite=Lax");
   }
 
   private static String setCookieHeader(Response response, String cookieName) {

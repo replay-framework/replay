@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import play.data.validation.Min;
 import play.data.validation.Valid;
 import play.data.validation.Validation;
+import play.i18n.Lang;
 import play.modules.pdf.PdfResult;
 import org.jspecify.annotations.Nullable;
 import play.mvc.Controller;
@@ -73,6 +74,9 @@ public class HelloWorld extends Controller {
     response.setCookie("none-cookie", "two", null, "/", null, true, false, Http.SameSite.NONE);
     response.setCookie("plain-cookie", "three");
     session.put("visited", "cookies");
+    flash.put("message", "hello");
+    Validation.addError("name", "oops");
+    Lang.change("en", response);
     return new Ok();
   }
 

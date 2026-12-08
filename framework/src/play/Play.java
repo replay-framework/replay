@@ -235,7 +235,7 @@ public class Play {
     try {
       registerShutdownHook();
       readConfiguration();
-      validateCookieSettings();
+      validateCookieSettings(configuration);
       initLangs();
       TemplateLoader.cleanCompiledCache();
       initSecretKey();
@@ -258,10 +258,14 @@ public class Play {
   }
 
   /**
-   * Fails the application start if the cookie settings are invalid (instead of failing later, when
-   * the first cookie is written).
+   * Checks the cookie settings when the application starts (instead of failing later, when the
+   * first cookie is written).
+   *
+   * <p>Logs a warning if "SameSite=None" is configured without "Secure".
+   *
+   * @throws IllegalArgumentException if the "SameSite" setting has an unsupported value
    */
-  private void validateCookieSettings() {
+  static void validateCookieSettings(ConfProperties configuration) {
     Http.SameSite sameSite = Http.SameSite.fromConfiguration(configuration);
     if (sameSite == Http.SameSite.NONE
         && !configuration.property("application.session.secure", "false").hasValue("true")) {
