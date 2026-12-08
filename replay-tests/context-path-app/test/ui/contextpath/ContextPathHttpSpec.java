@@ -30,6 +30,12 @@ public class ContextPathHttpSpec extends BaseSpec {
         "/myapp/v2x",
         "/myapp/v2x/",
         "/v2/myapp/",
+        // the context path is case-sensitive
+        "/MYAPP/v2/",
+        "/myapp/V2/",
+        "/MyApp/v2/login",
+        "/MYAPP/v2/files/hello.txt",
+        "/MYAPP/v2/@status",
       })
   void nothingIsServedOutsideOfContextPath(String path) {
     assertThat(get(path).statusCode()).isEqualTo(404);
