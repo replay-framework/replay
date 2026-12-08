@@ -61,6 +61,24 @@ public class RouterContextPathTest {
   }
 
   @Test
+  public void contextPathIsCaseSensitive() {
+    assertThat(Router.instance.matchRoute("POST", "/MYAPP/V2/auth/login")).isNull();
+    assertThat(Router.instance.matchRoute("POST", "/MyApp/v2/auth/login")).isNull();
+    assertThat(Router.instance.matchRoute("POST", "/myapp/V2/auth/login")).isNull();
+    assertThat(Router.instance.matchRoute("GET", "/MYAPP/v2/")).isNull();
+    assertThat(Router.instance.matchRoute("GET", "/MYAPP/v2")).isNull();
+    assertThat(Router.instance.matchRoute("GET", "/MYAPP/v2/cards/123/requisites")).isNull();
+    assertThatThrownBy(() -> Router.instance.route(request("/MYAPP/v2/")))
+        .isInstanceOf(NotFound.class);
+  }
+
+  @Test
+  public void restOfThePathIsMatchedAsBefore() {
+    // the routes without parameters have always been case-insensitive: only the context path is not
+    assertThat(action("POST", "/myapp/v2/AUTH/Login")).isEqualTo("AuthController.doLogin");
+  }
+
+  @Test
   public void staticFilesAreServedUnderContextPath() {
     // this is how the servers find static files: see PlayHandler
     assertThatThrownBy(

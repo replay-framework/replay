@@ -102,9 +102,11 @@ public class Router {
 
   @Nullable
   private Route findParameterlessRoute(String method, String path) {
-    return parameterlessRoutes
-        .getOrDefault(method.toUpperCase(), emptyMap())
-        .get(path.toLowerCase());
+    Route route =
+        parameterlessRoutes.getOrDefault(method.toUpperCase(), emptyMap()).get(path.toLowerCase());
+    // These routes are matched case-insensitively, but the context path must be exactly the same,
+    // as it is for the other routes (regular expressions) and for the path of the cookies.
+    return route != null && path.startsWith(route.contextPath) ? route : null;
   }
 
   public static void clearForTests() {
@@ -608,6 +610,9 @@ public class Router {
     public final String path;
     public final String action;
 
+    /** The literal prefix of the {@link #path} (see {@link ContextPath}), or empty string */
+    final String contextPath;
+
     @Nullable
     final Pattern actionPattern;
     final List<String> actionArgs = new ArrayList<>(3);
@@ -648,6 +653,7 @@ public class Router {
         @Nullable ClasspathResource sourceFile,
         int line) {
       this.method = method;
+      this.contextPath = contextPath;
       this.path = ContextPath.prepend(contextPath, path);
       this.action = action;
       this.routesFile = sourceFile;

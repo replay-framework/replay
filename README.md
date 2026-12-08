@@ -172,7 +172,7 @@ The same `conf/routes` file works with and without the context path:
 
 * The paths in `conf/routes` are relative to the context path: `GET / Application.index` is available as `/myapp/v2/` (and as `/myapp/v2`).
   The same goes for static files (`staticDir:` and `staticFile:` routes) and for `/@status`.
-  Everything outside of the context path is "404 Not Found".
+  Everything outside of the context path is "404 Not Found". The context path is case-sensitive: `/MyApp/v2/` is not `/myapp/v2/`.
 * Reverse routing includes the context path: `@{Application.index()}` in templates, `Router.reverse(...)`, `Router.getFullUrl(...)`.
 * The cookies of the application (session, flash, validation errors, language, and the cookies created by `response.setCookie(name, value)`)
   are restricted to the context path (`Path=/myapp/v2`), so several applications on the same domain don't see each other's cookies.
