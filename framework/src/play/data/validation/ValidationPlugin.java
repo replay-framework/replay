@@ -221,6 +221,9 @@ public class ValidationPlugin extends PlayPlugin {
       if (response.cookies != null) {
         Cookie cookie = new Cookie(Scope.COOKIE_PREFIX + "_ERRORS", "");
         cookie.sendOnError = true;
+        cookie.secure = Scope.COOKIE_SECURE;
+        cookie.httpOnly = Scope.SESSION_HTTPONLY;
+        cookie.sameSite = Scope.COOKIE_SAMESITE;
         response.cookies.put(cookie.name, cookie);
       }
     } catch (Exception e) {

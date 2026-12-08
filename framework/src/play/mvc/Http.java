@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -138,6 +139,9 @@ public class Http {
     LAX("Lax"),
     NONE("None");
 
+    /** The setting defining "SameSite" attribute of the cookies set by the framework */
+    public static final String SETTING = "application.session.cookie.sameSite";
+
     /** The value as it's written to the "Set-Cookie" header */
     public final String value;
 
@@ -163,6 +167,19 @@ public class Http {
       }
       throw new IllegalArgumentException(
           "Unsupported SameSite value: \"" + value + "\" (expected Strict, Lax or None)");
+    }
+
+    /**
+     * @return value of the setting {@value #SETTING}, or {@code null} if it's not set
+     * @throws IllegalArgumentException if the setting has an unsupported value
+     */
+    @Nullable
+    public static SameSite fromConfiguration(Properties configuration) {
+      try {
+        return parse(configuration.getProperty(SETTING));
+      } catch (IllegalArgumentException e) {
+        throw new IllegalArgumentException("Invalid setting " + SETTING + ": " + e.getMessage(), e);
+      }
     }
   }
 
