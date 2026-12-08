@@ -728,7 +728,7 @@ public class Http {
         @Nullable SameSite sameSite) {
       Cookie existing = cookies.get(name);
       if (existing != null
-          && existing.path.equals(path)
+          && Objects.equals(existing.path, path)
           && Objects.equals(existing.domain, domain)) {
         existing.value = value;
         existing.maxAge = maxAge;
