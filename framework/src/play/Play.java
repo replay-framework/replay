@@ -23,6 +23,7 @@ import play.inject.Injector;
 import play.jobs.Job;
 import play.mvc.ActionInvoker;
 import play.mvc.CookieSessionStore;
+import play.mvc.Http;
 import play.mvc.PlayController;
 import play.mvc.Router;
 import play.mvc.SessionStore;
@@ -234,6 +235,7 @@ public class Play {
     try {
       registerShutdownHook();
       readConfiguration();
+      validateCookieSettings();
       initLangs();
       TemplateLoader.cleanCompiledCache();
       initSecretKey();
@@ -252,6 +254,21 @@ public class Play {
       stop();
       started = false;
       throw e;
+    }
+  }
+
+  /**
+   * Fails the application start if the cookie settings are invalid (instead of failing later, when
+   * the first cookie is written).
+   */
+  private void validateCookieSettings() {
+    Http.SameSite sameSite = Http.SameSite.fromConfiguration(configuration);
+    if (sameSite == Http.SameSite.NONE
+        && !configuration.property("application.session.secure", "false").hasValue("true")) {
+      logger.warn(
+          "{}=None requires application.session.secure=true: browsers reject cookies with"
+              + " \"SameSite=None\" but without \"Secure\"",
+          Http.SameSite.SETTING);
     }
   }
 

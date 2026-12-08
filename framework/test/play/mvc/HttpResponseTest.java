@@ -3,6 +3,7 @@ package play.mvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Properties;
 import org.junit.jupiter.api.Test;
 
 public class HttpResponseTest {
@@ -79,6 +80,26 @@ public class HttpResponseTest {
     assertThat(Http.SameSite.parse(" ")).isNull();
     assertThatThrownBy(() -> Http.SameSite.parse("relaxed"))
         .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("relaxed");
+  }
+
+  @Test
+  public void sameSiteFromConfiguration() {
+    Properties configuration = new Properties();
+    assertThat(Http.SameSite.fromConfiguration(configuration)).isNull();
+
+    configuration.setProperty("application.session.cookie.sameSite", "strict");
+    assertThat(Http.SameSite.fromConfiguration(configuration)).isEqualTo(Http.SameSite.STRICT);
+  }
+
+  @Test
+  public void sameSiteFromConfiguration_invalidValue() {
+    Properties configuration = new Properties();
+    configuration.setProperty("application.session.cookie.sameSite", "relaxed");
+
+    assertThatThrownBy(() -> Http.SameSite.fromConfiguration(configuration))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("application.session.cookie.sameSite")
         .hasMessageContaining("relaxed");
   }
 }
