@@ -182,11 +182,9 @@ The same `conf/routes` file works with and without the context path:
 or `fetch("/api/users")` leads out of the application. Create the URLs using the router instead (`Router.reverse(...)`, `@{...}`),
 or add `play.mvc.ContextPath.current()` to them.
 
-**NOTE**: If the application has already been served from the root of the same domain, the browsers keep sending its old cookies
-(`Path=/`) to the application under the context path as well, and the application accepts a valid session cookie until it expires.
-So after a logout the user may be logged in again by the old cookie. The application cannot delete the cookies of the root path,
-because they may belong to another application on the same domain. When you enable `http.path` for such an application,
-change `application.secret` (the users have to log in again) or `application.session.cookie` (the name prefix of the cookies).
+**NOTE**: The session cookie is signed for the context path. The sessions started without `http.path` (or under another path)
+are not accepted, so the users have to log in again once when you enable or change the setting. Otherwise, the old session cookies (`Path=/`),
+which the browsers keep sending to the application under the context path, would log the user in again after a logout.
 
 See the example application [`context-path-app`](/replay-tests/context-path-app).
 

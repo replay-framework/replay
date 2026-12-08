@@ -3,9 +3,12 @@ package ui.contextpath;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import play.libs.Signer;
+import play.mvc.CookieDataCodec;
 
 public class ContextPathHttpSpec extends BaseSpec {
   @ParameterizedTest
@@ -104,5 +107,33 @@ public class ContextPathHttpSpec extends BaseSpec {
     String deletedCookie = setCookie(logout, "PLAY_SESSION");
     assertThat(deletedCookie).containsIgnoringCase("Path=/myapp/v2");
     assertThat(deletedCookie).doesNotContain(nameAndValue);
+  }
+
+  @Test
+  void sessionStartedUnderContextPathIsAccepted() {
+    HttpResponse<String> login = get("/myapp/v2/login");
+    String sessionCookie = setCookie(login, "PLAY_SESSION");
+    String nameAndValue = sessionCookie.substring(0, sessionCookie.indexOf(';'));
+
+    assertThat(get("/myapp/v2/", "Cookie", nameAndValue).body()).contains(user("alice"));
+  }
+
+  /**
+   * The browsers send the cookies with Path=/ to the application under the context path as well,
+   * e.g. the session of a user who logged in before "http.path" was enabled. But the logout deletes
+   * only the cookie of the context path: if the old session was accepted, it would log the user in
+   * again after the logout.
+   */
+  @Test
+  void sessionStartedWithoutContextPathIsNotAccepted() throws Exception {
+    String expiresAt = String.valueOf(System.currentTimeMillis() + 60_000);
+    String data = CookieDataCodec.encode(Map.of("user", "alice", "___TS", expiresAt));
+    String oldCookie = "PLAY_SESSION=" + new Signer("session-").sign(data) + "-" + data;
+
+    assertThat(get("/myapp/v2/", "Cookie", oldCookie).body()).contains(user("nobody"));
+  }
+
+  private static String user(String name) {
+    return "<p id=\"user\">" + name + "</p>";
   }
 }

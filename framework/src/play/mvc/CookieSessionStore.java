@@ -18,7 +18,27 @@ import play.libs.Time;
 @NullMarked
 public class CookieSessionStore implements SessionStore {
 
-  private final Signer signer = new Signer("session-");
+  private final Signer signerWithoutContextPath = new Signer(salt(""));
+
+  /**
+   * The signature of the session depends on the context path of the application: a session started
+   * without it (or under another context path) is not accepted. The browsers send the cookies of
+   * the parent paths (e.g. "/") to the application too, but the logout deletes only the cookie of
+   * the context path - so the old session would log the user in again after the logout.
+   */
+  private Signer signer() {
+    String contextPath = ContextPath.current();
+    return contextPath.isEmpty() ? signerWithoutContextPath : new Signer(salt(contextPath));
+  }
+
+  /**
+   * Without context path it's the same salt as always (so the existing sessions stay valid). The
+   * separator can neither occur in a context path, nor in the URL-encoded session data, so
+   * different context paths never give the same signed text (e.g. "/app"+"2x" and "/app2"+"x").
+   */
+  static String salt(String contextPath) {
+    return contextPath.isEmpty() ? "session-" : "session-" + contextPath + "|";
+  }
 
   @Override
   public Session restore(Http.Request request) {
@@ -36,7 +56,7 @@ public class CookieSessionStore implements SessionStore {
         if (firstDashIndex > -1) {
           String sign = value.substring(0, firstDashIndex);
           String data = value.substring(firstDashIndex + 1);
-          if (CookieDataCodec.safeEquals(sign, signer.sign(data))) {
+          if (CookieDataCodec.safeEquals(sign, signer().sign(data))) {
             CookieDataCodec.decode(session.data, data);
           }
         }
@@ -88,7 +108,7 @@ public class CookieSessionStore implements SessionStore {
     }
     try {
       String sessionData = CookieDataCodec.encode(session.data);
-      String sign = signer.sign(sessionData);
+      String sign = signer().sign(sessionData);
       response.setCookie(
           COOKIE_PREFIX + "_SESSION",
           sign + "-" + sessionData,
