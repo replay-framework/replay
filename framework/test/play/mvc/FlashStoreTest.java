@@ -10,7 +10,9 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import org.apache.commons.codec.binary.Base64;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import play.Play;
 import play.libs.Signer;
 import play.mvc.results.Forbidden;
 
@@ -19,6 +21,25 @@ public class FlashStoreTest {
   private final FlashStore store = new FlashStore(signer);
   private final Http.Request request = new Http.Request();
   private final Http.Response response = new Http.Response();
+
+  @AfterEach
+  public void tearDown() {
+    Play.configuration.remove(ContextPath.SETTING);
+  }
+
+  @Test
+  public void flash_save_cookiePath() {
+    Scope.Flash flash = new Scope.Flash();
+    flash.put("foo", "bar");
+    when(signer.sign(anyString())).thenReturn("SIGNATURE");
+
+    store.save(flash, request, response);
+    assertThat(response.cookies.get("PLAY_FLASH").path).isEqualTo("/");
+
+    Play.configuration.setProperty(ContextPath.SETTING, "/myapp/v2");
+    store.save(flash, request, response);
+    assertThat(response.cookies.get("PLAY_FLASH").path).isEqualTo("/myapp/v2");
+  }
 
   @Test
   public void flash_save_addsSignatureToCookieValue() {

@@ -187,7 +187,11 @@ public class Http {
 
     public final String name;
     public String domain;
-    public String path = "/";
+    /**
+     * By default, the cookie is available in the whole application: see {@link
+     * ContextPath#cookiePath()}
+     */
+    public String path = ContextPath.cookiePath();
     public boolean secure;
     public String value;
     /**
@@ -677,11 +681,11 @@ public class Http {
     }
 
     public void setCookie(String name, String value) {
-      setCookie(name, value, null, "/", null, false);
+      setCookie(name, value, null, ContextPath.cookiePath(), null, false);
     }
 
     public void removeCookie(String name) {
-      removeCookie(name, "/");
+      removeCookie(name, ContextPath.cookiePath());
     }
 
     public void removeCookie(String name, String path) {
@@ -694,7 +698,7 @@ public class Http {
      * @param duration the cookie duration (Ex: "3d")
      */
     public void setCookie(String name, String value, String duration) {
-      setCookie(name, value, null, "/", Time.parseDuration(duration), false);
+      setCookie(name, value, null, ContextPath.cookiePath(), Time.parseDuration(duration), false);
     }
 
     public void setCookie(

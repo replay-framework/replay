@@ -70,7 +70,11 @@ public class Router {
    * <p>This is called at normal startup.
    */
   private static void loadRoutesFromFile() {
-    instance.setRoutes(new RoutesParser().parse(Play.routes));
+    String contextPath = ContextPath.current();
+    instance.setRoutes(
+        new RoutesParser().parse(Play.routes).stream()
+            .map(route -> route.withPathPrefix(contextPath))
+            .toList());
     // This automatically added route is needed to serve the static files extracted from classpath.
     // The "public" postfix (!) on the end is to prevent unwanted leakage of classpath resource files!
     // TODO: automatically expose routes (e.g. with "staticDir:" parsing or with application.conf settings from dependencies instead of hardcoded "public"
@@ -108,14 +112,16 @@ public class Router {
   }
 
   /**
-   * Add a new route. Will be first in the route list
+   * Add a new route.
    *
-   * @param method The method of the route * @param action : The associated action
-   * @param path The path of the route
+   * @param method The method of the route
+   * @param path The path of the route (without the context path: it's added automatically, see
+   *     {@link ContextPath})
    * @param action The associated action
    */
   public static void addRoute(String method, String path, String action) {
-    instance.addRoute(new Route(method, path, action, null, 0));
+    String fullPath = ContextPath.prepend(ContextPath.current(), path);
+    instance.addRoute(new Route(method, fullPath, action, null, 0));
   }
 
   /**
@@ -138,15 +144,16 @@ public class Router {
 
   /** @throws RenderStatic or NotFound */
   public void routeOnlyStatic(Request request) {
-    Route parameterlessRoute = findParameterlessRoute(request.method, request.path);
+    String path = addMissingTrailingSlash(request.path);
+    Route parameterlessRoute = findParameterlessRoute(request.method, path);
     if (parameterlessRoute != null) {
-      if (parameterlessRoute.matches(request.method, request.path) != null) {
+      if (parameterlessRoute.matches(request.method, path) != null) {
         return;
       }
     }
 
     for (Route route : routes) {
-      if (route.matches(request.method, request.path) != null) {
+      if (route.matches(request.method, path) != null) {
         return;
       }
     }
@@ -170,6 +177,7 @@ public class Router {
 
   @Nullable
   public MatchingRoute matchRoute(String method, String path) {
+    path = addMissingTrailingSlash(path);
     Route parameterlessRoute = findParameterlessRoute(method, path);
     if (parameterlessRoute != null) return new MatchingRoute(parameterlessRoute, emptyMap());
 
@@ -179,6 +187,18 @@ public class Router {
     }
 
     return null;
+  }
+
+  /**
+   * The home page of an application with context path "/myapp" is "/myapp/", but it's expected to
+   * be available as "/myapp" too.
+   */
+  private static String addMissingTrailingSlash(String path) {
+    if (path == null || path.isEmpty() || path.charAt(0) != '/') {
+      return path;
+    }
+    String contextPath = ContextPath.current();
+    return !contextPath.isEmpty() && path.equals(contextPath) ? path + "/" : path;
   }
 
   private Route processRoute(Request request, MatchingRoute match) {
@@ -662,6 +682,14 @@ public class Router {
       }
 
       logger.trace("Adding [{}]", this);
+    }
+
+    /** @return the same route with path starting with given prefix (e.g. the context path) */
+    Route withPathPrefix(String prefix) {
+      return prefix.isEmpty()
+          ? this
+          : new Route(
+              method, ContextPath.prepend(prefix, path), action, routesFile, routesFileLine);
     }
 
     static String pathPatternString(String pathArguments) {

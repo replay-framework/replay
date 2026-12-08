@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Context path</title>
+</head>
+<body>
+<h1 id="title">Hello from a context path</h1>
+<p id="user">${user}</p>
+<p id="message">${message}</p>
+<ul>
+  <li><a id="home" href="@{Application.index()}">Home</a></li>
+  <li><a id="login" href="@{Application.login()}">Log in</a></li>
+  <li><a id="logout" href="@{Application.logout()}">Log out</a></li>
+  <li><a id="static-file" href="@{'/app/files/hello.txt'}">Static file</a></li>
+  <li><a id="classpath-file" href="@{'/public/classpath.txt'}">Classpath file</a></li>
+</ul>
+</body>
+</html>

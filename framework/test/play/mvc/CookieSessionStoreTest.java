@@ -3,6 +3,7 @@ package play.mvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static play.mvc.Scope.Session.TS_KEY;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import play.Play;
@@ -14,6 +15,51 @@ public class CookieSessionStoreTest {
   @BeforeEach
   public void setUp() {
     Play.configuration.setProperty(Scope.COOKIE_EXPIRATION_SETTING, "15mn");
+  }
+
+  @AfterEach
+  public void tearDown() {
+    Play.configuration.remove(ContextPath.SETTING);
+  }
+
+  @Test
+  public void sessionCookie_isAvailableInWholeApplicationByDefault() {
+    new CookieSessionStore().save(sessionWithUser(), request, response);
+
+    assertThat(response.cookies.get(Scope.COOKIE_PREFIX + "_SESSION").path).isEqualTo("/");
+  }
+
+  @Test
+  public void sessionCookie_isRestrictedToContextPath() {
+    Play.configuration.setProperty(ContextPath.SETTING, "/myapp/v2");
+
+    new CookieSessionStore().save(sessionWithUser(), request, response);
+
+    assertThat(response.cookies.get(Scope.COOKIE_PREFIX + "_SESSION").path).isEqualTo("/myapp/v2");
+  }
+
+  @Test
+  public void deletedSessionCookie_hasTheSamePathAsTheSessionCookie() {
+    Play.configuration.setProperty(ContextPath.SETTING, "/myapp/v2");
+    CookieSessionStore store = new CookieSessionStore();
+    store.save(sessionWithUser(), request, response);
+    request.cookies = response.cookies;
+    Http.Response nextResponse = new Http.Response();
+
+    Scope.Session session = store.restore(request);
+    session.clear();
+    store.save(session, request, nextResponse);
+
+    Http.Cookie deleted = nextResponse.cookies.get(Scope.COOKIE_PREFIX + "_SESSION");
+    assertThat(deleted.path).isEqualTo("/myapp/v2");
+    assertThat(deleted.maxAge).isEqualTo(0);
+  }
+
+  private static Scope.Session sessionWithUser() {
+    Play.secretKey = "0112358";
+    Scope.Session session = new Scope.Session();
+    session.put("username", "Bob");
+    return session;
   }
 
   @Test

@@ -4,9 +4,51 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Properties;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import play.Play;
 
 public class HttpResponseTest {
+  @AfterEach
+  public void tearDown() {
+    Play.configuration.remove(ContextPath.SETTING);
+  }
+
+  @Test
+  public void cookiePath_isRootByDefault() {
+    Http.Response response = new Http.Response();
+    response.setCookie("one", "1");
+    response.setCookie("two", "2", "1d");
+
+    assertThat(response.cookies.get("one").path).isEqualTo("/");
+    assertThat(response.cookies.get("two").path).isEqualTo("/");
+    assertThat(new Http.Cookie("three", "3").path).isEqualTo("/");
+  }
+
+  @Test
+  public void cookiePath_isContextPathByDefault() {
+    Play.configuration.setProperty(ContextPath.SETTING, "/myapp/v2");
+    Http.Response response = new Http.Response();
+
+    response.setCookie("one", "1");
+    response.setCookie("two", "2", "1d");
+    response.removeCookie("three");
+
+    assertThat(response.cookies.get("one").path).isEqualTo("/myapp/v2");
+    assertThat(response.cookies.get("two").path).isEqualTo("/myapp/v2");
+    assertThat(response.cookies.get("three").path).isEqualTo("/myapp/v2");
+    assertThat(new Http.Cookie("four", "4").path).isEqualTo("/myapp/v2");
+  }
+
+  @Test
+  public void cookiePath_canBeSetExplicitly() {
+    Play.configuration.setProperty(ContextPath.SETTING, "/myapp/v2");
+    Http.Response response = new Http.Response();
+
+    response.setCookie("one", "1", null, "/", null, false);
+
+    assertThat(response.cookies.get("one").path).isEqualTo("/");
+  }
 
   @Test
   public void cookieDomain() {
