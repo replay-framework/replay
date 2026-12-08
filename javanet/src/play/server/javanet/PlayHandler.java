@@ -25,6 +25,7 @@ import com.google.errorprone.annotations.CheckReturnValue;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import io.netty.handler.codec.http.cookie.Cookie;
+import io.netty.handler.codec.http.cookie.CookieHeaderNames.SameSite;
 import io.netty.handler.codec.http.cookie.DefaultCookie;
 import io.netty.handler.codec.http.cookie.ServerCookieDecoder;
 import io.netty.handler.codec.http.cookie.ServerCookieEncoder;
@@ -281,7 +282,7 @@ public class PlayHandler implements HttpHandler {
   }
 
   private static Cookie toNettyCookie(Http.Cookie cookie) {
-    Cookie c = new DefaultCookie(cookie.name, cookie.value);
+    DefaultCookie c = new DefaultCookie(cookie.name, cookie.value);
     c.setSecure(cookie.secure);
     c.setPath(cookie.path);
     if (cookie.domain != null) {
@@ -291,6 +292,9 @@ public class PlayHandler implements HttpHandler {
       c.setMaxAge(cookie.maxAge);
     }
     c.setHttpOnly(cookie.httpOnly);
+    if (cookie.sameSite != null) {
+      c.setSameSite(SameSite.valueOf(cookie.sameSite.value));
+    }
     return c;
   }
 

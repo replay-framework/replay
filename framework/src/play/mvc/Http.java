@@ -19,6 +19,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -127,6 +128,43 @@ public class Http {
     }
   }
 
+  /**
+   * Value of the "SameSite" cookie attribute.
+   *
+   * @see <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#samesitesamesite-value">Set-Cookie: SameSite</a>
+   */
+  public enum SameSite {
+    STRICT("Strict"),
+    LAX("Lax"),
+    NONE("None");
+
+    /** The value as it's written to the "Set-Cookie" header */
+    public final String value;
+
+    SameSite(String value) {
+      this.value = value;
+    }
+
+    /**
+     * @param value case-insensitive "Strict", "Lax" or "None"; {@code null} or blank means "not set"
+     * @return {@code null} if the value is not set
+     * @throws IllegalArgumentException if the value is none of the supported ones
+     */
+    @Nullable
+    public static SameSite parse(@Nullable String value) {
+      if (value == null || value.isBlank()) {
+        return null;
+      }
+      for (SameSite sameSite : values()) {
+        if (sameSite.value.equalsIgnoreCase(value.trim())) {
+          return sameSite;
+        }
+      }
+      throw new IllegalArgumentException(
+          "Unsupported SameSite value: \"" + value + "\" (expected Strict, Lax or None)");
+    }
+  }
+
   public static class Cookie implements Serializable {
 
     public final String name;
@@ -144,6 +182,13 @@ public class Http {
     public boolean sendOnError;
 
     public boolean httpOnly;
+
+    /**
+     * The "SameSite" attribute of the cookie. If {@code null}, the attribute is not sent, and the
+     * browser applies its default policy (usually "Lax").
+     */
+    @Nullable
+    public SameSite sameSite;
 
     public Cookie(String name, String value) {
       this.value = value;
@@ -647,18 +692,37 @@ public class Http {
         Integer maxAge,
         boolean secure,
         boolean httpOnly) {
-      if (cookies.containsKey(name)
-          && cookies.get(name).path.equals(path)
-          && ((cookies.get(name).domain == null && domain == null)
-          || (cookies.get(name).domain.equals(domain)))) {
-        cookies.get(name).value = value;
-        cookies.get(name).maxAge = maxAge;
-        cookies.get(name).secure = secure;
+      setCookie(name, value, domain, path, maxAge, secure, httpOnly, null);
+    }
+
+    /**
+     * @param sameSite the "SameSite" attribute of the cookie, or {@code null} to not send the
+     *     attribute at all
+     */
+    public void setCookie(
+        String name,
+        String value,
+        @Nullable String domain,
+        String path,
+        @Nullable Integer maxAge,
+        boolean secure,
+        boolean httpOnly,
+        @Nullable SameSite sameSite) {
+      Cookie existing = cookies.get(name);
+      if (existing != null
+          && existing.path.equals(path)
+          && Objects.equals(existing.domain, domain)) {
+        existing.value = value;
+        existing.maxAge = maxAge;
+        existing.secure = secure;
+        existing.httpOnly = httpOnly;
+        existing.sameSite = sameSite;
       } else {
         Cookie cookie = new Cookie(name, value);
         cookie.path = path;
         cookie.secure = secure;
         cookie.httpOnly = httpOnly;
+        cookie.sameSite = sameSite;
         if (domain != null) {
           cookie.domain = domain;
         }

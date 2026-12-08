@@ -1,6 +1,7 @@
 package play.mvc;
 
 import static play.mvc.Scope.COOKIE_PREFIX;
+import static play.mvc.Scope.COOKIE_SAMESITE;
 import static play.mvc.Scope.COOKIE_SECURE;
 import static play.mvc.Scope.SESSION_HTTPONLY;
 
@@ -66,7 +67,7 @@ public class FlashStore {
     if (flash.out.isEmpty()) {
       if (request.cookies.containsKey(COOKIE_PREFIX + "_FLASH")) {
         response.setCookie(
-            COOKIE_PREFIX + "_FLASH", "", null, "/", 0, COOKIE_SECURE, SESSION_HTTPONLY);
+            COOKIE_PREFIX + "_FLASH", "", null, "/", 0, COOKIE_SECURE, SESSION_HTTPONLY, COOKIE_SAMESITE);
       }
       return;
     }
@@ -93,7 +94,8 @@ public class FlashStore {
           "/",
           null,
           COOKIE_SECURE,
-          SESSION_HTTPONLY);
+          SESSION_HTTPONLY,
+          COOKIE_SAMESITE);
     } catch (Exception e) {
       throw new UnexpectedException("Flash serializationProblem", e);
     }

@@ -1,6 +1,7 @@
 package play.mvc;
 
 import static play.mvc.Scope.COOKIE_PREFIX;
+import static play.mvc.Scope.COOKIE_SAMESITE;
 import static play.mvc.Scope.COOKIE_SECURE;
 import static play.mvc.Scope.SESSION_HTTPONLY;
 import static play.mvc.Scope.Session;
@@ -74,7 +75,7 @@ public class CookieSessionStore implements SessionStore {
       // The session is empty: delete the cookie
       if (request.cookies.containsKey(COOKIE_PREFIX + "_SESSION")) {
         response.setCookie(
-            COOKIE_PREFIX + "_SESSION", "", null, "/", 0, COOKIE_SECURE, SESSION_HTTPONLY);
+            COOKIE_PREFIX + "_SESSION", "", null, "/", 0, COOKIE_SECURE, SESSION_HTTPONLY, COOKIE_SAMESITE);
       }
       return;
     }
@@ -88,7 +89,8 @@ public class CookieSessionStore implements SessionStore {
           "/",
           cookieLifetimeInSeconds(),
           COOKIE_SECURE,
-          SESSION_HTTPONLY);
+          SESSION_HTTPONLY,
+          COOKIE_SAMESITE);
     } catch (Exception e) {
       throw new UnexpectedException("Session serializationProblem", e);
     }

@@ -186,7 +186,8 @@ public class ValidationPlugin extends PlayPlugin {
             "/",
             0,
             Scope.COOKIE_SECURE,
-            Scope.SESSION_HTTPONLY);
+            Scope.SESSION_HTTPONLY,
+            Scope.COOKIE_SAMESITE);
       }
       return;
     }
@@ -203,7 +204,8 @@ public class ValidationPlugin extends PlayPlugin {
           "/",
           null,
           Scope.COOKIE_SECURE,
-          Scope.SESSION_HTTPONLY);
+          Scope.SESSION_HTTPONLY,
+          Scope.COOKIE_SAMESITE);
     } catch (Exception e) {
       throw new UnexpectedException("Failed to serialize errors cookie", e);
     }
