@@ -43,6 +43,29 @@ public class Scope {
   public static final boolean SESSION_HTTPONLY =
       Play.configuration.property("application.session.httpOnly", "false").hasValue("true");
 
+  /**
+   * The "SameSite" attribute of the cookies set by the framework (session, flash, validation
+   * errors, language). Not set by default.
+   */
+  public static final Http.@Nullable SameSite COOKIE_SAMESITE = sameSiteFromConfiguration();
+
+  private static Http.@Nullable SameSite sameSiteFromConfiguration() {
+    String setting = "application.session.cookie.sameSite";
+    Http.SameSite sameSite;
+    try {
+      sameSite = Http.SameSite.parse(Play.configuration.getProperty(setting));
+    } catch (IllegalArgumentException e) {
+      throw new IllegalArgumentException("Invalid setting " + setting + ": " + e.getMessage(), e);
+    }
+    if (sameSite == Http.SameSite.NONE && !COOKIE_SECURE) {
+      logger.warn(
+          "{}=None requires application.session.secure=true: browsers reject cookies with"
+              + " \"SameSite=None\" but without \"Secure\"",
+          setting);
+    }
+    return sameSite;
+  }
+
   /** Flash scope */
   @NullMarked
   @CheckReturnValue

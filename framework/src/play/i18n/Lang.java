@@ -101,7 +101,9 @@ public class Lang {
             null,
             "/",
             null,
-            Scope.COOKIE_SECURE);
+            Scope.COOKIE_SECURE,
+            false,
+            Scope.COOKIE_SAMESITE);
       }
     }
   }
@@ -180,7 +182,8 @@ public class Lang {
           return;
         }
         // Could not use locale from cookie; clear the locale-cookie.
-        response.setCookie(cn, "", null, "/", null, Scope.COOKIE_SECURE);
+        response.setCookie(
+            cn, "", null, "/", null, Scope.COOKIE_SECURE, false, Scope.COOKIE_SAMESITE);
       }
     }
     String closestLocaleMatch = findClosestMatch(request.acceptLanguage());

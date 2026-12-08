@@ -1,6 +1,7 @@
 package play.mvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
@@ -24,5 +25,59 @@ public class HttpResponseTest {
     Http.Response response = new Http.Response();
     response.setCookie("testCookie", "testValue");
     assertThat(response.cookies.get("testCookie").domain).isNull();
+  }
+
+  @Test
+  public void cookieSameSite_isNotSetByDefault() {
+    Http.Response response = new Http.Response();
+    response.setCookie("testCookie", "testValue");
+    response.setCookie("testCookie2", "testValue", "example.com", "/", 365, true, true);
+
+    assertThat(response.cookies.get("testCookie").sameSite).isNull();
+    assertThat(response.cookies.get("testCookie2").sameSite).isNull();
+  }
+
+  @Test
+  public void cookieSameSite() {
+    Http.Response response = new Http.Response();
+    response.setCookie("testCookie", "testValue", null, "/", null, true, true, Http.SameSite.STRICT);
+
+    assertThat(response.cookies.get("testCookie").sameSite).isEqualTo(Http.SameSite.STRICT);
+  }
+
+  @Test
+  public void settingCookieAgain_overridesAllAttributes() {
+    Http.Response response = new Http.Response();
+    response.setCookie("testCookie", "one", null, "/", null, false, false, null);
+    response.setCookie("testCookie", "two", null, "/", 60, true, true, Http.SameSite.NONE);
+
+    Http.Cookie cookie = response.cookies.get("testCookie");
+    assertThat(cookie.value).isEqualTo("two");
+    assertThat(cookie.maxAge).isEqualTo(60);
+    assertThat(cookie.secure).isTrue();
+    assertThat(cookie.httpOnly).isTrue();
+    assertThat(cookie.sameSite).isEqualTo(Http.SameSite.NONE);
+  }
+
+  @Test
+  public void settingCookieAgain_withAnotherDomain_replacesTheCookie() {
+    Http.Response response = new Http.Response();
+    response.setCookie("testCookie", "one");
+    response.setCookie("testCookie", "two", "example.com", "/", null, false);
+
+    assertThat(response.cookies.get("testCookie").value).isEqualTo("two");
+    assertThat(response.cookies.get("testCookie").domain).isEqualTo("example.com");
+  }
+
+  @Test
+  public void parseSameSite() {
+    assertThat(Http.SameSite.parse("lax")).isEqualTo(Http.SameSite.LAX);
+    assertThat(Http.SameSite.parse("Strict")).isEqualTo(Http.SameSite.STRICT);
+    assertThat(Http.SameSite.parse(" NONE ")).isEqualTo(Http.SameSite.NONE);
+    assertThat(Http.SameSite.parse(null)).isNull();
+    assertThat(Http.SameSite.parse(" ")).isNull();
+    assertThatThrownBy(() -> Http.SameSite.parse("relaxed"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("relaxed");
   }
 }

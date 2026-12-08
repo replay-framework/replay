@@ -7,6 +7,8 @@
 * javanet: fix `RenderBinary` with a stream of known length: the response had both "Content-Length" and "Transfer-Encoding: chunked" headers (#886)
 * `RenderBinary` with a stream of unknown length is not buffered in memory anymore, but streamed to the client (#886)
 * netty4: avoid an extra copy of the response body in memory (#886)
+* add support for `SameSite` cookie attribute: new setting `application.session.cookie.sameSite` (`strict`, `lax` or `none`; not set by default) for session, flash, validation errors and language cookies; and new parameter `Http.SameSite` in `Response.setCookie` for custom cookies (#73)
+* `Response.setCookie` called again for the same cookie now also updates its `httpOnly` flag, and doesn't throw NPE when only the new cookie has a domain (#73)
 
 ## 2.8.5 (20.11.2026)
 * bump FlyingSaucer from 9.13.3 to 9.13.4 - simple SVG images are now drawn as vector graphics - much faster and smaller PDF (#866)

@@ -391,7 +391,12 @@ public class PlayHandler extends SimpleChannelUpstreamHandler {
         c.setMaxAge(cookie.maxAge);
       }
       c.setHttpOnly(cookie.httpOnly);
-      nettyResponse.headers().add(SET_COOKIE, ServerCookieEncoder.STRICT.encode(c));
+      String encodedCookie = ServerCookieEncoder.STRICT.encode(c);
+      if (cookie.sameSite != null) {
+        // Netty 3 doesn't support the "SameSite" attribute
+        encodedCookie += "; SameSite=" + cookie.sameSite.value;
+      }
+      nettyResponse.headers().add(SET_COOKIE, encodedCookie);
     }
   }
 

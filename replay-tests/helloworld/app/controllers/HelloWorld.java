@@ -13,8 +13,10 @@ import play.data.validation.Validation;
 import play.modules.pdf.PdfResult;
 import org.jspecify.annotations.Nullable;
 import play.mvc.Controller;
+import play.mvc.Http;
 import play.mvc.results.BadRequest;
 import play.mvc.results.NoResult;
+import play.mvc.results.Ok;
 import play.rebel.View;
 
 public class HelloWorld extends Controller {
@@ -64,6 +66,14 @@ public class HelloWorld extends Controller {
 
   public View empty() {
     return new View();
+  }
+
+  public Ok cookies() {
+    response.setCookie("strict-cookie", "one", null, "/", 60, false, true, Http.SameSite.STRICT);
+    response.setCookie("none-cookie", "two", null, "/", null, true, false, Http.SameSite.NONE);
+    response.setCookie("plain-cookie", "three");
+    session.put("visited", "cookies");
+    return new Ok();
   }
 
   public NoResult chunked() {

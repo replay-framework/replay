@@ -48,6 +48,7 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.codec.http.cookie.Cookie;
+import io.netty.handler.codec.http.cookie.CookieHeaderNames.SameSite;
 import io.netty.handler.codec.http.cookie.DefaultCookie;
 import io.netty.handler.codec.http.cookie.ServerCookieDecoder;
 import io.netty.handler.codec.http.cookie.ServerCookieEncoder;
@@ -365,7 +366,7 @@ public class PlayHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
 
   private void addCookiesToResponse(HttpResponse nettyResponse, Map<String, Http.Cookie> cookies) {
     for (Http.Cookie cookie : cookies.values()) {
-      Cookie c = new DefaultCookie(cookie.name, cookie.value);
+      DefaultCookie c = new DefaultCookie(cookie.name, cookie.value);
       c.setSecure(cookie.secure);
       c.setPath(cookie.path);
       if (cookie.domain != null) {
@@ -375,6 +376,9 @@ public class PlayHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
         c.setMaxAge(cookie.maxAge);
       }
       c.setHttpOnly(cookie.httpOnly);
+      if (cookie.sameSite != null) {
+        c.setSameSite(SameSite.valueOf(cookie.sameSite.value));
+      }
       nettyResponse.headers().add(SET_COOKIE, ServerCookieEncoder.STRICT.encode(c));
     }
   }
