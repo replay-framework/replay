@@ -3,10 +3,13 @@ package play.mvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static play.mvc.Scope.Session.TS_KEY;
 
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import play.Play;
+import play.libs.Signer;
 
 public class CookieSessionStoreTest {
   private final Http.Request request = new Http.Request();
@@ -56,29 +59,88 @@ public class CookieSessionStoreTest {
   }
 
   @Test
-  public void sessionCookieIssuedBeforeContextPathWasEnabled_isStillAccepted() {
-    // Browsers send the cookies with Path=/ to every path, including the context path. The
-    // signature doesn't depend on the cookie path, so the application cannot tell them apart.
-    // That's why README recommends to change the secret when enabling "http.path" (see there).
+  public void sessionCookieIssuedWithoutContextPath_isNotAcceptedUnderContextPath()
+      throws Throwable {
+    // The browsers send the cookies with Path=/ to the application under the context path as well,
+    // but the logout deletes only the cookie of the context path: if the old cookie was accepted,
+    // it would log the user in again after the logout.
+    withStartedPlay(
+        () -> {
+          Http.Request requestWithOldCookie = requestWithSessionCookieOf("Bob");
+          assertThat(new CookieSessionStore().restore(requestWithOldCookie).get("username"))
+              .isEqualTo("Bob");
+
+          Play.configuration.setProperty(ContextPath.SETTING, "/myapp/v2");
+
+          assertThat(new CookieSessionStore().restore(requestWithOldCookie).get("username"))
+              .isNull();
+        });
+  }
+
+  @Test
+  public void sessionCookie_isAcceptedOnlyUnderTheContextPathItWasIssuedFor() throws Throwable {
+    withStartedPlay(
+        () -> {
+          Play.configuration.setProperty(ContextPath.SETTING, "/myapp");
+          Http.Request requestWithCookieOfParentPath = requestWithSessionCookieOf("Bob");
+          CookieSessionStore store = new CookieSessionStore();
+          assertThat(store.restore(requestWithCookieOfParentPath).get("username"))
+              .isEqualTo("Bob");
+
+          // the browsers send the cookie of "/myapp" to "/myapp/v2" as well
+          Play.configuration.setProperty(ContextPath.SETTING, "/myapp/v2");
+          assertThat(store.restore(requestWithCookieOfParentPath).get("username")).isNull();
+        });
+  }
+
+  @Test
+  public void sessionCookieWithoutContextPath_staysValidAfterUpgrade() throws Throwable {
+    // The signature has not changed for the applications without "http.path"
+    withStartedPlay(
+        () -> {
+          Play.secretKey = "0112358";
+          String expiresAt = String.valueOf(System.currentTimeMillis() + 60_000);
+          String data = CookieDataCodec.encode(Map.of("username", "Bob", TS_KEY, expiresAt));
+          String cookieName = Scope.COOKIE_PREFIX + "_SESSION";
+          String cookieValue = new Signer("session-").sign(data) + "-" + data;
+          Http.Request requestWithOldCookie = new Http.Request();
+          requestWithOldCookie.cookies =
+              Map.of(cookieName, new Http.Cookie(cookieName, cookieValue));
+
+          assertThat(new CookieSessionStore().restore(requestWithOldCookie).get("username"))
+              .isEqualTo("Bob");
+        });
+  }
+
+  @Test
+  public void salt_isDifferentForDifferentContextPaths() {
+    assertThat(CookieSessionStore.salt("")).isEqualTo("session-");
+    assertThat(CookieSessionStore.salt("/app")).isNotEqualTo(CookieSessionStore.salt("/app2"));
+    // a context path + the beginning of the session data must not look like another context path
+    assertThat(CookieSessionStore.salt("/app") + "2x=1")
+        .isNotEqualTo(CookieSessionStore.salt("/app2") + "x=1");
+  }
+
+  /** @return a request with the session cookie, just as the application issues it right now */
+  private static Http.Request requestWithSessionCookieOf(String username) {
+    CookieSessionStore store = new CookieSessionStore();
+    Play.secretKey = "0112358";
+    Scope.Session session = store.restore(new Http.Request()); // the real session has a timestamp
+    session.put("username", username);
+    Http.Response issued = new Http.Response();
+    store.save(session, new Http.Request(), issued);
+
+    Http.Request request = new Http.Request();
+    request.cookies = issued.cookies;
+    return request;
+  }
+
+  private static void withStartedPlay(Executable test) throws Throwable {
     boolean wasStarted = Play.started;
     String secretKey = Play.secretKey;
     Play.started = true;
     try {
-      CookieSessionStore store = new CookieSessionStore();
-      Play.secretKey = "0112358";
-      Scope.Session session = store.restore(request); // the real session has a timestamp
-      session.put("username", "Bob");
-      store.save(session, request, response);
-      assertThat(response.cookies.get(Scope.COOKIE_PREFIX + "_SESSION").path).isEqualTo("/");
-
-      Play.configuration.setProperty(ContextPath.SETTING, "/myapp/v2");
-      Http.Request requestUnderContextPath = new Http.Request();
-      requestUnderContextPath.cookies = response.cookies;
-
-      assertThat(store.restore(requestUnderContextPath).get("username")).isEqualTo("Bob");
-
-      Play.secretKey = "another-secret";
-      assertThat(store.restore(requestUnderContextPath).get("username")).isNull();
+      test.execute();
     } finally {
       Play.started = wasStarted;
       Play.secretKey = secretKey;
