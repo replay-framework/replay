@@ -75,7 +75,14 @@ public class CookieSessionStore implements SessionStore {
       // The session is empty: delete the cookie
       if (request.cookies.containsKey(COOKIE_PREFIX + "_SESSION")) {
         response.setCookie(
-            COOKIE_PREFIX + "_SESSION", "", null, "/", 0, COOKIE_SECURE, SESSION_HTTPONLY, COOKIE_SAMESITE);
+            COOKIE_PREFIX + "_SESSION",
+            "",
+            null,
+            "/",
+            0,
+            COOKIE_SECURE,
+            SESSION_HTTPONLY,
+            COOKIE_SAMESITE);
       }
       return;
     }
