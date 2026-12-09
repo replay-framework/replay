@@ -19,4 +19,10 @@ class HelloWorldSpec : BaseSpec() {
     assertThat(downloadedFile.name).isEqualTo("hello_world.txt")
     assertThat(readFileToString(downloadedFile, "UTF-8")).isEqualTo("Hello, WinRar!")
   }
+
+  @Test
+  fun bindsKotlinCollectionsOfNonFinalClasses() {
+    Selenide.open("/people?people[0].name=Ann&people[1].name=Bob&ages[x].name=Eve")
+    Selenide.element("body").shouldHave(Condition.text("Ann,Bob;x=Eve"))
+  }
 }

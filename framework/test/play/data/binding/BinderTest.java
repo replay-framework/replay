@@ -3,6 +3,7 @@ package play.data.binding;
 import static java.math.BigDecimal.TEN;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static play.mvc.Http.Request.createRequest;
 
 import java.lang.annotation.Annotation;
@@ -24,6 +25,30 @@ import play.mvc.Scope.Session;
 
 public class BinderTest {
 
+  // Kotlin compiles List<Foo> to List<? extends Foo>, Map<String, Foo> to Map<String, ? extends Foo>
+  private static class WildcardProvider<T> {
+    List<? extends Data2> list;
+    List<? super Data2> superList;
+    List<?> unbounded;
+    List<T> typeVariable;
+    Map<String, ? extends Data2> map;
+    Map<? extends String, Data2> wildcardKey;
+    Map<String, List<? extends Data2>> nestedMap;
+    List<List<? extends Data2>> nestedList;
+  }
+
+  private Object bindField(String field, Class<?> clazz, Map<String, String[]> params)
+      throws NoSuchFieldException {
+    return Binder.bind(
+        request,
+        session,
+        ParamNode.convert(params),
+        "data2",
+        clazz,
+        WildcardProvider.class.getDeclaredField(field).getGenericType(),
+        noAnnotations);
+  }
+
   private final Annotation[] noAnnotations = new Annotation[] {};
   private final Http.Request request =
       createRequest(
@@ -31,12 +56,6 @@ public class BinderTest {
   private final Session session = new Session();
 
   // provider of generic typed collection
-  // Kotlin compiles List<Foo> to List<? extends Foo> and Map<String, Foo> to Map<String, ? extends Foo>
-  private static class WildcardProvider {
-    List<? extends Data2> list;
-    Map<String, ? extends Data2> map;
-  }
-
   private static class GenericListProvider {
     private final List<Data2> listOfData2 = new ArrayList<>();
   }
@@ -249,6 +268,50 @@ public class BinderTest {
     assertThat(result).hasSize(2);
     assertThat(((Data2) result.get("x")).a).isEqualTo("ax");
     assertThat(((Data2) result.get("y")).a).isEqualTo("ay");
+  }
+
+  @Test
+  public void binds_collections_with_lower_bounded_wildcard() throws NoSuchFieldException {
+    List<?> result =
+        (List<?>) bindField("superList", List.class, Map.of("data2[0].a", new String[] {"a0"}));
+    assertThat(((Data2) result.get(0)).a).isEqualTo("a0");
+  }
+
+  @Test
+  public void binds_maps_with_wildcard_keys() throws NoSuchFieldException {
+    Map<?, ?> result =
+        (Map<?, ?>) bindField("wildcardKey", Map.class, Map.of("data2[x].a", new String[] {"ax"}));
+    assertThat(((Data2) result.get("x")).a).isEqualTo("ax");
+  }
+
+  @Test
+  public void binds_map_values_that_are_collections() throws NoSuchFieldException {
+    Map<?, ?> result =
+        (Map<?, ?>)
+            bindField(
+                "nestedMap",
+                Map.class,
+                Map.of("data2[x][0].a", new String[] {"a0"}, "data2[x][1].a", new String[] {"a1"}));
+    List<?> list = (List<?>) result.get("x");
+    assertThat(list).hasSize(2);
+    assertThat(((Data2) list.get(1)).a).isEqualTo("a1");
+  }
+
+  @Test
+  public void binds_nested_collections_with_wildcards() throws NoSuchFieldException {
+    List<?> result =
+        (List<?>)
+            bindField("nestedList", List.class, Map.of("data2[0][0].a", new String[] {"a00"}));
+    assertThat(((Data2) ((List<?>) result.get(0)).get(0)).a).isEqualTo("a00");
+  }
+
+  @Test
+  public void rejectsUnboundedWildcardsAndTypeVariables() {
+    Map<String, String[]> params = Map.of("data2[0].a", new String[] {"a"});
+    assertThatThrownBy(() -> bindField("unbounded", List.class, params))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> bindField("typeVariable", List.class, params))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
