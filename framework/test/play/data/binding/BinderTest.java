@@ -31,6 +31,12 @@ public class BinderTest {
   private final Session session = new Session();
 
   // provider of generic typed collection
+  // Kotlin compiles List<Foo> to List<? extends Foo> and Map<String, Foo> to Map<String, ? extends Foo>
+  private static class WildcardProvider {
+    List<? extends Data2> list;
+    Map<String, ? extends Data2> map;
+  }
+
   private static class GenericListProvider {
     private final List<Data2> listOfData2 = new ArrayList<>();
   }
@@ -199,6 +205,50 @@ public class BinderTest {
     assertThat(lst.get(10).a).isEqualTo("a10");
     assertThat(lst.get(11)).isNull(); //check for null item
     assertThat(lst.get(12).a).isEqualTo("a12");
+  }
+
+  @Test
+  public void binds_collections_with_wildcard_element_type() throws NoSuchFieldException {
+    Map<String, String[]> params = new HashMap<>();
+    params.put("data2[0].a", new String[] {"a0"});
+    params.put("data2[1].a", new String[] {"a1"});
+
+    List<?> result =
+        (List<?>)
+            Binder.bind(
+                request,
+                session,
+                ParamNode.convert(params),
+                "data2",
+                List.class,
+                WildcardProvider.class.getDeclaredField("list").getGenericType(),
+                noAnnotations);
+
+    assertThat(result).hasSize(2);
+    assertThat(((Data2) result.get(0)).a).isEqualTo("a0");
+    assertThat(((Data2) result.get(1)).a).isEqualTo("a1");
+  }
+
+  @Test
+  public void binds_maps_with_wildcard_value_type() throws NoSuchFieldException {
+    Map<String, String[]> params = new HashMap<>();
+    params.put("data2[x].a", new String[] {"ax"});
+    params.put("data2[y].a", new String[] {"ay"});
+
+    Map<?, ?> result =
+        (Map<?, ?>)
+            Binder.bind(
+                request,
+                session,
+                ParamNode.convert(params),
+                "data2",
+                Map.class,
+                WildcardProvider.class.getDeclaredField("map").getGenericType(),
+                noAnnotations);
+
+    assertThat(result).hasSize(2);
+    assertThat(((Data2) result.get("x")).a).isEqualTo("ax");
+    assertThat(((Data2) result.get("y")).a).isEqualTo("ay");
   }
 
   @Test
