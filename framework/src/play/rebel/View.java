@@ -15,6 +15,7 @@ import play.data.validation.Validation;
 import play.exceptions.TemplateNotFoundException;
 import play.exceptions.UnexpectedException;
 import play.libs.MimeTypes;
+import play.mvc.Http.Header;
 import play.mvc.Http.Request;
 import play.mvc.Http.Response;
 import play.mvc.Scope.Flash;
@@ -56,29 +57,47 @@ public class View extends Result {
   @Override
   public void apply(
       Request request, Response response, Session session, RenderArgs renderArgs, Flash flash) {
+    long start = nanoTime();
+    Template template;
     try {
-      renderView(request, response, session, renderArgs, flash);
+      template = resolveTemplate();
     } catch (TemplateNotFoundException e) {
+      // Only the view's own template is handled here. Missing includes/extends are thrown while
+      // rendering and stay a 500, because they are server bugs.
+      // A null or html format means that the app itself lacks the template: also a server bug.
       if (request.format == null || "html".equals(request.format)) throw e;
+      Header accept = request.headers.get("accept");
       logger.warn(
           "No template for {} {} with format \"{}\" (Accept: {})",
-          request.method,
-          request.path,
-          request.format,
-          request.headers.get("accept") == null ? null : request.headers.get("accept").value());
+          sanitize(request.method),
+          sanitize(request.path),
+          sanitize(request.format),
+          accept == null ? null : sanitize(accept.value()));
       new BadRequest("Unsupported combination of path and Accept header")
           .apply(request, response, session, renderArgs, flash);
+      return;
+    }
+
+    try {
+      renderView(template, start, request, response, session, renderArgs, flash);
     } catch (IOException e) {
       throw new UnexpectedException(e);
     }
   }
 
-  private void renderView(
-      Request request, Response response, Session session, RenderArgs renderArgs, Flash flash)
-      throws IOException {
-    long start = nanoTime();
-    Template template = resolveTemplate();
+  private static @Nullable String sanitize(@Nullable String value) {
+    return value == null ? null : value.replaceAll("[\\r\\n]", "_");
+  }
 
+  private void renderView(
+      Template template,
+      long start,
+      Request request,
+      Response response,
+      Session session,
+      RenderArgs renderArgs,
+      Flash flash)
+      throws IOException {
     Map<String, Object> templateBinding = new HashMap<>();
     templateBinding.putAll(renderArgs.data);
     templateBinding.putAll(arguments);
