@@ -7,9 +7,12 @@ import java.io.File;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.text.ParseException;
@@ -447,8 +450,9 @@ public abstract class Binder {
     Class keyClass = String.class;
     Class valueClass = String.class;
     if (type instanceof ParameterizedType) {
-      keyClass = (Class) ((ParameterizedType) type).getActualTypeArguments()[0];
-      valueClass = (Class) ((ParameterizedType) type).getActualTypeArguments()[1];
+      Type[] typeArguments = ((ParameterizedType) type).getActualTypeArguments();
+      keyClass = rawClass(typeArguments[0]);
+      valueClass = rawClass(typeArguments[1]);
     }
 
     Map<Object, Object> r = new HashMap<>();
@@ -479,6 +483,37 @@ public abstract class Binder {
     return r;
   }
 
+  /**
+   * Replaces a wildcard (e.g. {@code ? extends Foo}, which Kotlin generates for {@code List<Foo>})
+   * by its upper bound.
+   */
+  private static Type upperBound(Type type) {
+    if (type instanceof WildcardType) {
+      Type[] bounds = ((WildcardType) type).getUpperBounds();
+      return bounds.length > 0 ? upperBound(bounds[0]) : Object.class;
+    }
+    return type;
+  }
+
+  private static Class<?> rawClass(Type type) {
+    type = upperBound(type);
+    if (type instanceof Class) {
+      return (Class<?>) type;
+    }
+    if (type instanceof ParameterizedType) {
+      return rawClass(((ParameterizedType) type).getRawType());
+    }
+    if (type instanceof GenericArrayType) {
+      return Array.newInstance(rawClass(((GenericArrayType) type).getGenericComponentType()), 0)
+          .getClass();
+    }
+    if (type instanceof TypeVariable) {
+      Type[] bounds = ((TypeVariable<?>) type).getBounds();
+      return bounds.length > 0 ? rawClass(bounds[0]) : Object.class;
+    }
+    return Object.class;
+  }
+
   @SuppressWarnings("unchecked")
   private static Object bindCollection(
       Http.Request request,
@@ -502,12 +537,8 @@ public abstract class Binder {
     Class componentClass = String.class;
     Type componentType = String.class;
     if (type instanceof ParameterizedType) {
-      componentType = ((ParameterizedType) type).getActualTypeArguments()[0];
-      if (componentType instanceof ParameterizedType) {
-        componentClass = (Class) ((ParameterizedType) componentType).getRawType();
-      } else {
-        componentClass = (Class) componentType;
-      }
+      componentType = upperBound(((ParameterizedType) type).getActualTypeArguments()[0]);
+      componentClass = rawClass(componentType);
     }
 
     if (paramNode.getAllChildren().isEmpty()) {
