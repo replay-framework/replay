@@ -25,12 +25,21 @@ import play.mvc.Scope.Session;
 
 public class BinderTest {
 
-  // Kotlin compiles List<Foo> to List<? extends Foo>, Map<String, Foo> to Map<String, ? extends Foo>
-  private static class WildcardProvider<T> {
+  private final Annotation[] noAnnotations = new Annotation[] {};
+  private final Http.Request request =
+      createRequest(
+          null, "GET", "/", "", null, null, null, null, false, 80, "localhost", null, null);
+  private final Session session = new Session();
+
+  // Kotlin compiles List<Foo> to List<? extends Foo>,
+  // Map<String, Foo> to Map<String, ? extends Foo>, List<Any> to List<?>
+  private static class WildcardProvider<T, B extends Data2, L extends List<Integer>> {
     List<? extends Data2> list;
     List<? super Data2> superList;
     List<?> unbounded;
     List<T> typeVariable;
+    List<B> boundedTypeVariable;
+    Map<String, L> mapOfBoundedLists;
     Map<String, ? extends Data2> map;
     Map<? extends String, Data2> wildcardKey;
     Map<String, List<? extends Data2>> nestedMap;
@@ -48,12 +57,6 @@ public class BinderTest {
         WildcardProvider.class.getDeclaredField(field).getGenericType(),
         noAnnotations);
   }
-
-  private final Annotation[] noAnnotations = new Annotation[] {};
-  private final Http.Request request =
-      createRequest(
-          null, "GET", "/", "", null, null, null, null, false, 80, "localhost", null, null);
-  private final Session session = new Session();
 
   // provider of generic typed collection
   private static class GenericListProvider {
@@ -306,10 +309,34 @@ public class BinderTest {
   }
 
   @Test
-  public void rejectsUnboundedWildcardsAndTypeVariables() {
+  public void binds_unbounded_wildcard_as_string() throws NoSuchFieldException {
+    List<?> result =
+        (List<?>)
+            bindField("unbounded", List.class, Map.of("data2", new String[] {"a", "b"}));
+    assertThat(result).isEqualTo(List.of("a", "b"));
+  }
+
+  @Test
+  public void binds_collections_of_bounded_type_variable() throws NoSuchFieldException {
+    List<?> result =
+        (List<?>)
+            bindField(
+                "boundedTypeVariable", List.class, Map.of("data2[0].a", new String[] {"a0"}));
+    assertThat(((Data2) result.get(0)).a).isEqualTo("a0");
+  }
+
+  @Test
+  public void keeps_generic_arguments_of_bounded_type_variable() throws NoSuchFieldException {
+    Map<?, ?> result =
+        (Map<?, ?>)
+            bindField(
+                "mapOfBoundedLists", Map.class, Map.of("data2[x]", new String[] {"7", "8"}));
+    assertThat(result.get("x")).isEqualTo(List.of(7, 8));
+  }
+
+  @Test
+  public void fails_to_bind_unbounded_type_variable() {
     Map<String, String[]> params = Map.of("data2[0].a", new String[] {"a"});
-    assertThatThrownBy(() -> bindField("unbounded", List.class, params))
-        .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> bindField("typeVariable", List.class, params))
         .isInstanceOf(IllegalArgumentException.class);
   }

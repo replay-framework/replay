@@ -16,7 +16,9 @@ class HelloWorld : PlayController {
 
   // Kotlin compiles List<Person> to List<? extends Person>
   fun people(people: List<Person>, ages: Map<String, Person>): RenderText {
-    return RenderText(people.joinToString(",") { it.name } + ";" + ages.toSortedMap().map { "${it.key}=${it.value.name}" }.joinToString(","))
+    val names = people.joinToString(",") { it.name }
+    val byAge = ages.toSortedMap().map { "${it.key}=${it.value.name}" }.joinToString(",")
+    return RenderText("$names;$byAge")
   }
 }
 
