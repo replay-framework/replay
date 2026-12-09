@@ -7,7 +7,6 @@ import java.io.File;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
-import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -449,10 +448,12 @@ public abstract class Binder {
       BindingAnnotations bindingAnnotations) {
     Class keyClass = String.class;
     Class valueClass = String.class;
+    Type valueType = String.class;
     if (type instanceof ParameterizedType) {
       Type[] typeArguments = ((ParameterizedType) type).getActualTypeArguments();
       keyClass = rawClass(typeArguments[0]);
-      valueClass = rawClass(typeArguments[1]);
+      valueType = upperBound(typeArguments[1]);
+      valueClass = rawClass(valueType);
     }
 
     Map<Object, Object> r = new HashMap<>();
@@ -469,7 +470,7 @@ public abstract class Binder {
                 keyClass,
                 keyClass);
         Object valueObject =
-            internalBind(request, session, child, valueClass, valueClass, bindingAnnotations);
+            internalBind(request, session, child, valueClass, valueType, bindingAnnotations);
         if (valueObject == NO_BINDING || valueObject == MISSING) {
           valueObject = null;
         }
@@ -484,13 +485,22 @@ public abstract class Binder {
   }
 
   /**
-   * Replaces a wildcard (e.g. {@code ? extends Foo}, which Kotlin generates for {@code List<Foo>})
-   * by its upper bound.
+   * Replaces a wildcard by the type it stands for: {@code ? extends Foo} (which Kotlin generates for
+   * {@code List<Foo>}) by {@code Foo}, {@code ? super Foo} by {@code Foo}.
+   *
+   * @throws IllegalArgumentException for an unbounded wildcard {@code ?}, which cannot be bound
    */
   private static Type upperBound(Type type) {
     if (type instanceof WildcardType) {
-      Type[] bounds = ((WildcardType) type).getUpperBounds();
-      return bounds.length > 0 ? upperBound(bounds[0]) : Object.class;
+      WildcardType wildcard = (WildcardType) type;
+      if (wildcard.getLowerBounds().length > 0) {
+        return upperBound(wildcard.getLowerBounds()[0]);
+      }
+      Type bound = wildcard.getUpperBounds()[0];
+      if (Object.class.equals(bound)) {
+        throw new IllegalArgumentException("Cannot bind unbounded wildcard type: " + type);
+      }
+      return upperBound(bound);
     }
     return type;
   }
@@ -503,15 +513,13 @@ public abstract class Binder {
     if (type instanceof ParameterizedType) {
       return rawClass(((ParameterizedType) type).getRawType());
     }
-    if (type instanceof GenericArrayType) {
-      return Array.newInstance(rawClass(((GenericArrayType) type).getGenericComponentType()), 0)
-          .getClass();
-    }
     if (type instanceof TypeVariable) {
-      Type[] bounds = ((TypeVariable<?>) type).getBounds();
-      return bounds.length > 0 ? rawClass(bounds[0]) : Object.class;
+      Type bound = ((TypeVariable<?>) type).getBounds()[0];
+      if (!Object.class.equals(bound)) {
+        return rawClass(bound);
+      }
     }
-    return Object.class;
+    throw new IllegalArgumentException("Cannot bind unsupported type: " + type);
   }
 
   @SuppressWarnings("unchecked")

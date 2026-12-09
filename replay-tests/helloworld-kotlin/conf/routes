@@ -1,3 +1,5 @@
 GET    /          HelloWorld.hello
 GET    /pdf       HelloWorld.helloPdf
 GET    /public/   staticDir:app/public
+
+GET    /people    HelloWorld.people

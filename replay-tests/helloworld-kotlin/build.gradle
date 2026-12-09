@@ -1,6 +1,12 @@
 plugins {
   alias(libs.plugins.kotlinJvm)
 }
+kotlin {
+  compilerOptions {
+    javaParameters = true // required for binding of action method parameters by name
+  }
+}
+
 dependencies {
   implementation(libs.guava) { transitive = false }
   implementation(libs.kotlinStdlib)
