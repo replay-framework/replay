@@ -9,7 +9,10 @@ import java.util.Map;
 import com.google.errorprone.annotations.CheckReturnValue;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import play.data.validation.Validation;
+import play.exceptions.TemplateNotFoundException;
 import play.exceptions.UnexpectedException;
 import play.libs.MimeTypes;
 import play.mvc.Http.Request;
@@ -18,6 +21,7 @@ import play.mvc.Scope.Flash;
 import play.mvc.Scope.RenderArgs;
 import play.mvc.Scope.Session;
 import play.mvc.TemplateNameResolver;
+import play.mvc.results.BadRequest;
 import play.mvc.results.Result;
 import play.templates.Template;
 import play.templates.TemplateLoader;
@@ -26,6 +30,7 @@ import play.templates.TemplateLoader;
 @NullMarked
 @CheckReturnValue
 public class View extends Result {
+  private static final Logger logger = LoggerFactory.getLogger(View.class);
   private static final TemplateNameResolver templateNameResolver = new TemplateNameResolver();
 
   private final String templateName;
@@ -53,6 +58,16 @@ public class View extends Result {
       Request request, Response response, Session session, RenderArgs renderArgs, Flash flash) {
     try {
       renderView(request, response, session, renderArgs, flash);
+    } catch (TemplateNotFoundException e) {
+      if (request.format == null || "html".equals(request.format)) throw e;
+      logger.warn(
+          "No template for {} {} with format \"{}\" (Accept: {})",
+          request.method,
+          request.path,
+          request.format,
+          request.headers.get("accept") == null ? null : request.headers.get("accept").value());
+      new BadRequest("Unsupported combination of path and Accept header")
+          .apply(request, response, session, renderArgs, flash);
     } catch (IOException e) {
       throw new UnexpectedException(e);
     }
