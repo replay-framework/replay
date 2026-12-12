@@ -2,7 +2,7 @@
 
 **NOTE**: Only describe functional changes that affect users.
 
-## 2.8.6 (under construction)
+## 2.9.0 (12.12.2026)
 * add setting `http.path` (e.g. `http.path=/myapp/v2`) to serve the application under a context path instead of the root: all routes (including static files and `/@status`) get this prefix, reverse routing (`@{...}`, `Router.reverse`, `Router.getFullUrl`) includes it, and the cookies (session, flash, validation errors, language, and the cookies set without explicit path) are restricted to it. The session cookie is also signed for this path: the sessions started without the setting (or under another path) are not accepted, so the users have to log in again once. Without the setting nothing changes. URLs written by hand (like `new Redirect("/")`) are not changed - create them using the router (#49)
 * netty4: fix actions returning `RenderBinary` with a file or a stream: the response had headers, but no body (#886)
 * javanet: fix `RenderBinary` with a stream of known length: the response had both "Content-Length" and "Transfer-Encoding: chunked" headers (#886)
@@ -10,6 +10,9 @@
 * netty4: avoid an extra copy of the response body in memory (#886)
 * add support for `SameSite` cookie attribute: new setting `application.session.cookie.sameSite` (`strict`, `lax` or `none`; not set by default) for session, flash, validation errors and language cookies; and new parameter `Http.SameSite` in `Response.setCookie` for custom cookies (#73)
 * `Response.setCookie` called again for the same cookie now also updates its `httpOnly` flag, and doesn't throw NPE when only the new cookie has a domain (#73)
+* fix binding of Kotlin collections and maps in controller action methods (`List<Foo>`, `Map<String, Foo>`): `Binder` failed with `ClassCastException` on wildcard type arguments (`? extends Foo`); unbounded wildcards are bound as `String` (#244) (#893)
+* respond 400 Bad Request (with a single warning line in the log, without stacktrace) instead of 500 when the template for a non-html format (e.g. `Accept: text/plain`) is missing; missing html templates still fail with 500 (#224) (#892)
+* bump Netty4 from 4.2.21.Final to 4.2.22.Final (#894)
 
 ## 2.8.5 (20.11.2026)
 * bump FlyingSaucer from 9.13.3 to 9.13.4 - simple SVG images are now drawn as vector graphics - much faster and smaller PDF (#866)

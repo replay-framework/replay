@@ -15,5 +15,5 @@ echo "Releasing version: ${version}"
 git tag -a "v${version}" -m "released replay ${version}"
 git push origin --tags
 
-./gradlew publishToMavenLocal
+./gradlew publishToMavenLocal --no-parallel
 ./gradlew publish --no-parallel --info
