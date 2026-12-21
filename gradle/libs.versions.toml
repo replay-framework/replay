@@ -28,7 +28,7 @@ kotlinVersion = "2.5.0"
 mockitoVersion = "5.25.0"
 netty4Version = "4.2.22.Final"
 poiVersion = "3.17"
-restAssuredVersion = "7.0.0"
+restAssuredVersion = "7.0.1"
 slf4jVersion = "2.0.20"
 yahpVersion = "1.3"
 
