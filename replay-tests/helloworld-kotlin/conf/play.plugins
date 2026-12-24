@@ -5,3 +5,4 @@
 800:play.modules.gtengineplugin.GTEnginePlugin
 1002:play.db.jpa.JPAPlugin
 100100:play.plugins.PlayStatusPlugin
+100200:plugins.PingPlugin

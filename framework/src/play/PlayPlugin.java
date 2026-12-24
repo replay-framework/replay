@@ -97,12 +97,20 @@ public abstract class PlayPlugin implements Comparable<PlayPlugin> {
   /**
    * Give a chance to this plugin to fully manage this request
    *
+   * <p>The server backends call it on their own thread, before the request goes to the invoker
+   * thread pool. No invocation has started yet, so they pass {@code null} for the session and the
+   * flash, and {@link RenderArgs#current()} is {@code null} too.
+   *
    * @param request The Play request
    * @param response The Play response
    * @return true if this plugin has managed this request
    */
   public boolean rawInvocation(
-      Request request, Response response, Session session, RenderArgs renderArgs, Flash flash)
+      Request request,
+      Response response,
+      @Nullable Session session,
+      @Nullable RenderArgs renderArgs,
+      @Nullable Flash flash)
       throws Exception {
     return false;
   }
