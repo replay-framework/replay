@@ -7,6 +7,7 @@ import java.io.StringWriter;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.apache.commons.lang3.StringUtils;
 import play.Invoker;
 import play.Play;
@@ -77,7 +78,11 @@ public class PlayStatusPlugin extends PlayPlugin {
    */
   @Override
   public boolean rawInvocation(
-      Request request, Response response, Session session, RenderArgs renderArgs, Flash flash)
+      Request request,
+      Response response,
+      @Nullable Session session,
+      @Nullable RenderArgs renderArgs,
+      @Nullable Flash flash)
       throws Exception {
     String statusPath = ContextPath.current() + "/@status";
     // not just "contains .json": the context path may contain it, e.g. "/app.json"

@@ -25,4 +25,12 @@ class HelloWorldSpec : BaseSpec() {
     Selenide.open("/people?people[0].name=Ann&people[1].name=Bob&ages[x].name=Eve")
     Selenide.element("body").shouldHave(Condition.text("Ann,Bob;x=Eve"))
   }
+
+  @Test
+  fun kotlinPluginHandlesRawInvocation() {
+    Selenide.open("/ping")
+    Selenide.element("body").shouldHave(Condition.exactText("pong"))
+    Selenide.open("/")
+    Selenide.element("h1").shouldHave(Condition.text("Hello, world!"))
+  }
 }

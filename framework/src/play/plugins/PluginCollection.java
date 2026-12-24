@@ -310,7 +310,11 @@ public class PluginCollection {
   }
 
   public boolean rawInvocation(
-      Request request, Response response, @Nullable Session session, RenderArgs renderArgs, @Nullable Flash flash) {
+      Request request,
+      Response response,
+      @Nullable Session session,
+      @Nullable RenderArgs renderArgs,
+      @Nullable Flash flash) {
     return getEnabledPlugins()
         .map(plugin -> rawInvoke(request, response, session, renderArgs, flash, plugin))
         .filter(wasInvoked -> wasInvoked)
@@ -322,7 +326,7 @@ public class PluginCollection {
       Request request,
       Response response,
       @Nullable Session session,
-      RenderArgs renderArgs,
+      @Nullable RenderArgs renderArgs,
       @Nullable Flash flash,
       PlayPlugin plugin) {
     try {
